@@ -195,6 +195,33 @@ describe('delete', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('sends one DELETE when the confirm button is double-clicked', async () => {
+    const db: Db = { total: 3 }
+    const base = makeQuery(db)
+    let release!: () => void
+    const gate = new Promise<void>((r) => {
+      release = r
+    })
+    const api = fakeApi({
+      query: async (sql) => {
+        if (sql.startsWith('DELETE')) await gate
+        return base(sql)
+      },
+    })
+    render(
+      <SessionProvider api={api} info={INFO} onEnded={() => {}}>
+        <BrowseTab table="users" />
+      </SessionProvider>,
+    )
+    await screen.findByText('rows 1-3 of 3')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]!)
+    await userEvent.dblClick(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    release()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(api.sent.filter((q) => q.startsWith('DELETE'))).toHaveLength(1)
+    expect(screen.queryByText('This row no longer exists')).not.toBeInTheDocument()
+  })
+
   it('reports a vanished row when 0 rows were deleted', async () => {
     setup({ total: 3, deleteAffected: 0 })
     await screen.findByText('rows 1-3 of 3')

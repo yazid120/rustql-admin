@@ -31,7 +31,8 @@ export function useSession(): SessionValue {
   return v
 }
 
-const SCHEMA_CHANGE = /^\s*(CREATE|DROP)\b/i
+// leading whitespace and comments (-- , #, /* */) may come before the keyword
+const SCHEMA_CHANGE = /^(?:\s|--[^\n]*(?:\n|$)|#[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(?:CREATE|DROP)\b/i
 
 export function SessionProvider(p: {
   api: Api

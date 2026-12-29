@@ -54,12 +54,13 @@ These come from the engine, not the tool:
 - The backend binds `127.0.0.1` only (port `5174`).
 - Every API request needs the header `X-RustQL-Admin: 1`; POSTs must be `application/json`; `Host` must be `localhost` or `127.0.0.1` on the right port; a present `Origin` must match. Anything else gets 403, which blocks cross-site and DNS-rebinding requests.
 - The session cookie is `HttpOnly` and `SameSite=Strict`, with a 30 minute idle timeout.
+- The connection from the backend to RustQL is plain TCP with no TLS, so use it with a RustQL on localhost only.
 - The password is kept in backend memory for the session only; it is never returned, logged or written to disk.
 
 ## Tests
 
 ```
-npm test               # unit and component tests (vitest)
+npx vitest --run      # unit and component tests, single run (npm test starts watch mode)
 npm run lint
 ```
 
@@ -67,6 +68,12 @@ Integration tests (`server/*.it.test.ts`) are skipped unless a RustQL server is 
 
 ```
 RUSTQL_TEST_PORT=3399 RUSTQL_TEST_PASSWORD=<password> npx vitest --run
+```
+
+That form is bash/WSL syntax. In PowerShell:
+
+```
+$env:RUSTQL_TEST_PORT='3399'; $env:RUSTQL_TEST_PASSWORD='<password>'; npx vitest --run
 ```
 
 Start a throwaway server for them (from WSL, in the RustQL checkout):

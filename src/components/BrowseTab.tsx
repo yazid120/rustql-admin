@@ -42,6 +42,7 @@ export function BrowseTab(p: { table: string }) {
   const [form, setForm] = useState<FormState | null>(null)
   const [deleting, setDeleting] = useState<Cell[] | null>(null)
   const latest = useRef(0)
+  const deleteInFlight = useRef(false)
 
   /** Loads one page, clamping to the last page when the table has shrunk. */
   const load = useCallback(
@@ -125,6 +126,8 @@ export function BrowseTab(p: { table: string }) {
   }
 
   async function confirmDelete(row: Cell[]) {
+    if (deleteInFlight.current) return
+    deleteInFlight.current = true
     const sql = deleteRow(p.table, pkLiterals(columns!, row, pk))
     try {
       const res = await run(sql)
@@ -139,6 +142,8 @@ export function BrowseTab(p: { table: string }) {
     } catch (e) {
       setDeleting(null)
       if (!(e instanceof ApiError)) throw e
+    } finally {
+      deleteInFlight.current = false
     }
   }
 

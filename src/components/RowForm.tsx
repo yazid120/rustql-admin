@@ -60,9 +60,9 @@ function textMode(col: Column, original: string | null): 'single' | 'multi' | 'l
 }
 
 function boolStart(col: Column): FieldState {
-  const d = col.default
+  const d = col.default === null ? null : String(col.default).trim()
   if (d === null) return col.nullable ? { isNull: true, text: '0' } : { isNull: false, text: '0' }
-  const on = /^true$/i.test(d.trim()) || (Number(d) !== 0 && !Number.isNaN(Number(d)))
+  const on = /^true$/i.test(d) || (Number(d) !== 0 && !Number.isNaN(Number(d)))
   return { isNull: false, text: on ? '1' : '0' }
 }
 
