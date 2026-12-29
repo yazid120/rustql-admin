@@ -56,8 +56,12 @@ export class SessionStore {
   }
 
   async reconnect(s: Session): Promise<void> {
-    const old = s.conn
     const { conn, database } = await this.connect(s.creds)
+    if (this.sessions.get(s.id) !== s) {
+      await conn.close().catch(() => {})
+      throw new Error('Session no longer exists')
+    }
+    const old = s.conn
     s.conn = conn
     s.database = database
     s.lost = false

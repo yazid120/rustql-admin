@@ -111,4 +111,23 @@ describe('SessionStore', () => {
     await expect(store.create(creds)).rejects.toBe(err)
     expect(store.lookup('anything')).toBe('none')
   })
+
+  it('concurrent reconnects close every superseded connection', async () => {
+    const { store, conns } = setup()
+    const s = await store.create(creds)
+    await Promise.all([store.reconnect(s), store.reconnect(s)])
+    expect(conns).toHaveLength(3)
+    const open = conns.filter((c) => c.closed === 0)
+    expect(open).toHaveLength(1)
+    expect(open[0].conn).toBe(s.conn)
+  })
+
+  it('reconnect on a session closed meanwhile closes the new connection and throws', async () => {
+    const { store, conns } = setup()
+    const s = await store.create(creds)
+    const p = store.reconnect(s)
+    await store.close(s.id)
+    await expect(p).rejects.toThrow()
+    expect(conns[1].closed).toBe(1)
+  })
 })
