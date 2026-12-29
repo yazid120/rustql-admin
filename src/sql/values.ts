@@ -60,7 +60,11 @@ export function toLiteral(col: Pick<Column, 'name' | 'kind' | 'maxLength' | 'nul
 
 export function cellToField(col: Column, c: Cell): FieldValue {
   if (c === null) return { null: true }
-  if (col.kind === 'bool') return { null: false, text: Number(c) === 0 ? '0' : '1' }
+  if (col.kind === 'bool') {
+    // tinyint(1) holds -128..127; only 0 and 1 are normalized, anything else stays as the server sent it
+    const n = Number(c)
+    return { null: false, text: n === 0 ? '0' : n === 1 ? '1' : String(c) }
+  }
   const text = String(c)
   if (col.kind === 'datetime') return { null: false, text: text.replace(' ', 'T') }
   return { null: false, text }
@@ -72,7 +76,9 @@ export function pkLiterals(columns: Column[], row: Cell[], pk: string[]): Record
   for (const name of pk) {
     const i = columns.findIndex((c) => c.name === name)
     const col = columns[i]!
-    out[name] = toLiteral(col, cellToField(col, row[i] ?? null))
+    // a bool key may hold any tinyint, so match it as a plain integer
+    const keyCol = col.kind === 'bool' ? { ...col, kind: 'int' as const } : col
+    out[name] = toLiteral(keyCol, cellToField(keyCol, row[i] ?? null))
   }
   return out
 }

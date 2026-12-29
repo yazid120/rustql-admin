@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Column } from './schema.ts'
-import { cellToField, toLiteral, ValidationError } from './values.ts'
+import { cellToField, pkLiterals, toLiteral, ValidationError } from './values.ts'
 
 const col = (name: string, kind: Column['kind'], extra: Partial<Column> = {}): Column => ({
   name, type: kind, kind, maxLength: null, nullable: true, key: '', default: null, autoIncrement: false, ...extra,
@@ -53,5 +53,20 @@ describe('cellToField', () => {
     expect(cellToField(col('x', 'bool'), '1')).toEqual(t('1'))
     expect(cellToField(col('x', 'bool'), '0')).toEqual(t('0'))
     expect(cellToField(col('x', 'int'), '9007199254740993')).toEqual(t('9007199254740993'))
+  })
+})
+
+describe('bool beyond 0 and 1', () => {
+  it('keeps the raw text of an out-of-range value', () => {
+    expect(cellToField(col('x', 'bool'), 2)).toEqual(t('2'))
+    expect(cellToField(col('x', 'bool'), '-1')).toEqual(t('-1'))
+    expect(() => toLiteral(col('x', 'bool'), cellToField(col('x', 'bool'), 2))).toThrow(ValidationError)
+  })
+
+  it('pkLiterals uses the raw integer for a bool key', () => {
+    const cols = [col('flag', 'bool', { nullable: false }), col('n', 'int')]
+    expect(pkLiterals(cols, [2, 5], ['flag'])).toEqual({ flag: '2' })
+    expect(pkLiterals(cols, ['-1', 5], ['flag'])).toEqual({ flag: '-1' })
+    expect(pkLiterals(cols, [1, 5], ['flag'])).toEqual({ flag: '1' })
   })
 })
