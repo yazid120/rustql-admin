@@ -95,3 +95,19 @@ export function createTable(name: string, cols: ColumnDef[]): string {
   if (pks.length > 0) lines.push(`PRIMARY KEY (${pks.join(', ')})`)
   return `CREATE TABLE ${quoteIdent(name)} (\n  ${lines.join(',\n  ')}\n)`
 }
+
+export function createDatabase(name: string): string {
+  return `CREATE DATABASE ${quoteIdent(name)}`
+}
+
+export function dropDatabase(name: string): string {
+  return `DROP DATABASE ${quoteIdent(name)}`
+}
+
+export function renameDatabase(from: string, to: string): string {
+  return `RENAME DATABASE ${quoteIdent(from)} TO ${quoteIdent(to)}`
+}
+
+export function useDatabase(name: string): string {
+  return `USE ${quoteIdent(name)}`
+}
