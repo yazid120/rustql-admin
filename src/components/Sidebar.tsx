@@ -59,7 +59,7 @@ export function Sidebar(p: { view: View | null; onOpen(v: View): void }) {
             setSwitchError(null)
             void switchDatabase(e.target.value).then((f) =>
               setSwitchError(f ? `ERROR ${f.code} (${f.sqlState}): ${f.message}` : null),
-            )
+            ).catch((e: unknown) => setSwitchError(e instanceof Error ? e.message : 'Could not switch database'))
           }}
         >
           {database === null && <option value="">No database</option>}

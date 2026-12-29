@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest'
-import { connectMysql, currentDatabase, SqlError } from './db.ts'
+import { connectMysql, currentDatabase, probeDatabase, SqlError } from './db.ts'
 import type { DbConn } from './db.ts'
 import { runBatch } from './run.ts'
 import { SessionStore } from './sessions.ts'
@@ -19,7 +19,6 @@ function rand(): string {
 describe.skipIf(!process.env.RUSTQL_TEST_PORT)('database management', () => {
   const opened: DbConn[] = []
   const created = new Set<string>()
-  let admin: DbConn | null = null
 
   async function open() {
     const r = await connectMysql(base)
@@ -37,7 +36,6 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('database management', () => {
   afterEach(async () => {
     for (const c of opened.splice(0)) await c.close().catch(() => {})
     const { conn } = await connectMysql(base)
-    admin = conn
     try {
       for (const name of created) {
         await conn.query(dropDatabase(name)).catch(() => {})
@@ -53,7 +51,6 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('database management', () => {
     } finally {
       created.clear()
       await conn.close()
-      admin = null
     }
   })
 
@@ -77,7 +74,6 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('database management', () => {
     await conn.query(dropDatabase(name))
     created.delete(name)
     await expect(conn.query(selectDatabaseSql(name))).rejects.toBeInstanceOf(SqlError)
-    expect(admin).toBeNull()
   })
 
   it('status row parses', async () => {
@@ -137,7 +133,7 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('database management', () => {
     expect(await currentDatabase(conn)).toBe(to)
   })
 
-  it('reconnect after the database was dropped continues with none', async () => {
+  it("reconnect after the database was dropped continues in the server's starting database", async () => {
     const name = await make()
     const store = new SessionStore({ connect: connectMysql })
     const s = await store.create(base)
@@ -162,6 +158,21 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('database management', () => {
     } finally {
       await store.close(s.id)
     }
+  })
+
+  it('autocommit off: COMMIT leaves no transaction and USE still works', async () => {
+    const name = await make()
+    const { conn } = await open()
+    await conn.query('SET autocommit = 0')
+    await runBatch(conn, 'SELECT 1')
+    await runBatch(conn, 'COMMIT')
+    const probe = await probeDatabase(conn)
+    expect(probe.inTransaction).toBe(false)
+    expect(conn.inTransaction()).toBe(false)
+    const r = await runBatch(conn, selectDatabaseSql(name))
+    expect(r.error).toBeNull()
+    expect((await probeDatabase(conn)).database).toBe(name)
+    expect(conn.inTransaction()).toBe(false)
   })
 
   it("SHOW CREATE DATABASE matches the builder's quoting", async () => {

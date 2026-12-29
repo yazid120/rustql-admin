@@ -65,8 +65,10 @@ Engine rules the UI must respect:
   everywhere. (One extra local round trip per call; simpler and more
   reliable than parsing the SQL.)
 - Reconnect (`/api/reconnect`) runs `USE` for the remembered database. If
-  that fails with ERROR 1049 (it was dropped meanwhile), the session
-  continues with no database.
+  that cannot be selected (for example ERROR 1049, it was dropped
+  meanwhile), the session continues in the database the new connection
+  reports, which is the server's starting database (none under
+  `--datadir`).
 - No new backend routes: create, drop, rename and switch are SQL built by
   the frontend's pure builders and sent through `/api/query`, keeping the
   rule that the preview is exactly what is sent.

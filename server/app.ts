@@ -8,7 +8,7 @@ import type {
   QueryResponse,
   SessionInfo,
 } from '../shared/api.ts'
-import { ConnectError, currentDatabase, LostConnection, SqlError } from './db.ts'
+import { ConnectError, LostConnection, probeDatabase, SqlError } from './db.ts'
 import { checkRequest, isApiPath } from './guard.ts'
 import { runBatch } from './run.ts'
 import type { Session, SessionStore } from './sessions.ts'
@@ -210,8 +210,9 @@ export function createApp(opts: {
         if (s.lost) return fail(res, 503, 'lost', LOST_MESSAGE)
         try {
           const { results, error } = await runBatch(s.conn, body.sql)
-          s.database = await currentDatabase(s.conn)
-          const out: QueryResponse = { results, error, inTransaction: s.conn.inTransaction(), database: s.database }
+          const probe = await probeDatabase(s.conn)
+          s.database = probe.database
+          const out: QueryResponse = { results, error, inTransaction: probe.inTransaction, database: s.database }
           send(res, 200, out)
         } catch (e) {
           if (e instanceof LostConnection) {

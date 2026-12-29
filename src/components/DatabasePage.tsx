@@ -5,7 +5,6 @@ import type { DatabaseStatus } from '../sql/databases.ts'
 import { parseDescribe, parseIndexes, primaryKey } from '../sql/schema.ts'
 import { quoteIdent, quoteString } from '../sql/quote.ts'
 import { useSession } from '../session.tsx'
-import type { SqlFailure } from '../../shared/api.ts'
 import { failureText } from './BrowseTab.tsx'
 
 interface TableMeta {
@@ -22,7 +21,7 @@ export function DatabasePage(p: { name: string }) {
   const [status, setStatus] = useState<DatabaseStatus | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [meta, setMeta] = useState<TableMeta[] | null>(null)
-  const [switchError, setSwitchError] = useState<SqlFailure | null>(null)
+  const [switchError, setSwitchError] = useState<string | null>(null)
   const current = database !== null && database.toLowerCase() === p.name.toLowerCase()
 
   useEffect(() => {
@@ -52,7 +51,9 @@ export function DatabasePage(p: { name: string }) {
       const counted = names.length > 0 ? await run(countAll(names)) : null
       const out: TableMeta[] = []
       for (const [i, name] of names.entries()) {
+        if (cancelled) return
         const d = (await run(`DESCRIBE ${quoteIdent(name)}`)).results[0]
+        if (cancelled) return
         const x = (await run(`SHOW INDEX FROM ${quoteIdent(name)}`)).results[0]
         const c = counted?.results[i]
         const indexes = x?.kind === 'rows' ? parseIndexes(x) : []
@@ -121,14 +122,16 @@ export function DatabasePage(p: { name: string }) {
             disabled={inTransaction}
             onClick={() => {
               setSwitchError(null)
-              void switchDatabase(p.name).then(setSwitchError)
+              void switchDatabase(p.name).then((f) =>
+                setSwitchError(f ? `ERROR ${f.code} (${f.sqlState}): ${f.message}` : null),
+              ).catch((e: unknown) => setSwitchError(e instanceof Error ? e.message : 'Could not switch database'))
             }}
           >
             Switch to this database
           </button>
           {inTransaction && <p className="muted">Commit or roll back to switch database.</p>}
           {switchError && (
-            <p className="error" role="alert">{`ERROR ${switchError.code} (${switchError.sqlState}): ${switchError.message}`}</p>
+            <p className="error" role="alert">{switchError}</p>
           )}
         </div>
       )}

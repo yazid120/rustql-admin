@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { SessionProvider } from '../session.tsx'
 import type { QueryResponse } from '../../shared/api.ts'
+import { ApiError } from '../api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
 import { DatabasePage } from './DatabasePage.tsx'
 
@@ -52,6 +53,40 @@ function setup(name: string, q = makeQuery()) {
 }
 
 describe('DatabasePage', () => {
+  it('a rejecting switch shows an error and leaves no unhandled rejection', async () => {
+    const user = userEvent.setup()
+    const base = makeQuery()
+    setup('blog', (sql) => {
+      if (sql.startsWith('USE ')) throw new ApiError('lost', 'Connection to RustQL lost.')
+      return base(sql)
+    })
+    await user.click(await screen.findByRole('button', { name: 'Switch to this database' }))
+    expect(await screen.findByText('Connection to RustQL lost.')).toBeInTheDocument()
+  })
+
+  it('stops sending table queries once the effect is cancelled', async () => {
+    const base = makeQuery()
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => { release = r })
+    const api = fakeApi({
+      query: async (sql) => {
+        if (sql === 'DESCRIBE `orders`') await gate
+        return base(sql)
+      },
+    })
+    const view = render(
+      <SessionProvider api={api} info={{ database: 'shop', server: 's', inTransaction: false }} onEnded={() => {}}>
+        <DatabasePage name="shop" />
+      </SessionProvider>,
+    )
+    await waitFor(() => expect(api.sent).toContain('DESCRIBE `orders`'))
+    view.unmount()
+    release()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(api.sent).not.toContain('SHOW INDEX FROM `orders`')
+    expect(api.sent).not.toContain('DESCRIBE `items`')
+  })
+
   it('shows the create statement and status', async () => {
     const api = setup('blog')
     expect(await screen.findByText('CREATE DATABASE `x`')).toBeInTheDocument()

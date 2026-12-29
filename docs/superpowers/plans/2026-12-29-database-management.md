@@ -36,7 +36,7 @@
 2. Dropping the current database from the overview: the session has no database, the sidebar shows `Choose a database`, the open table view closes, and nothing queries the dropped database afterwards. (Task 4 test.)
 3. Switching database while a transaction is open: the picker is disabled with the note, and the database page's switch button too; a `USE` typed in the SQL tab shows the engine's 1105. (Task 3 and Task 5 tests.)
 4. A name with backticks or odd case reaching a builder: never, because forms validate first; the builders still quote with `quoteIdent`. (Task 2 test.)
-5. Reconnect after the remembered database was dropped by another client: the session continues with no database instead of failing. (Task 1 test.)
+5. Reconnect after the remembered database was dropped by another client: the session continues in the database the new connection reports (the server's starting database) instead of failing. (Task 1 test.)
 
 ---
 
@@ -202,7 +202,7 @@ expect(createdLocal('2026-12-29 10:00:00')).toBe(new Date(Date.UTC(2026, 11, 29,
   - `status row parses` (`parseDatabaseStatus` on the live result: one row per database, the new one with `tables` 1 after a `CREATE TABLE`, `format` 5)
   - `drop refused while a second connection is in the database` (second `connectMysql`, `USE` there; drop → SqlError 1105 with the in-use message; close the second; drop succeeds)
   - `rename follows the current database`
-  - `reconnect after the database was dropped continues with none` (through `SessionStore` with the real connector)
+  - `reconnect after the database was dropped continues in the server's starting database` (through `SessionStore` with the real connector)
   - `SHOW CREATE DATABASE matches the builder's quoting` (create `` `rqa_it_$x` ``; the statement names it in backticks)
 - [ ] **Step 3: Run** `RUSTQL_TEST_PORT=3399 RUSTQL_TEST_PASSWORD=itpw npx vitest --run` → every file passes (old and new). Stop the server.
 - [ ] **Step 4: README**: a "Databases" section: the picker, the overview, create/rename/drop rules (typed-name drop, in-use refusal, no switching during a transaction), and that it needs RustQL milestone 8 (start with `--datadir` or a `.db` file).

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { SessionProvider } from '../session.tsx'
 import type { QueryResponse } from '../../shared/api.ts'
+import { ApiError } from '../api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
 import { Workspace } from './Workspace.tsx'
 
@@ -60,6 +61,15 @@ describe('database picker', () => {
     )
     await userEvent.selectOptions(await picker(), 'other')
     expect(await screen.findByText("ERROR 1049 (42000): Unknown database 'other'")).toBeInTheDocument()
+  })
+
+  it('a rejecting switch shows an error and leaves no unhandled rejection', async () => {
+    setup(INFO, (sql) => {
+      if (sql.startsWith('USE ')) throw new ApiError('lost', 'Connection to RustQL lost.')
+      return makeQuery('demo')(sql)
+    })
+    await userEvent.selectOptions(await picker(), 'other')
+    expect(await screen.findByText('Connection to RustQL lost.')).toBeInTheDocument()
   })
 
   it('USE typed in the SQL tab moves the picker and closes the table view', async () => {

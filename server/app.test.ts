@@ -23,13 +23,18 @@ let failConnect: Error | null
 let lostCbs: Array<() => void>
 let breakQueries: boolean
 let dbAnswer: string | null
+let probeOpensTx = false
 
 function fakeConn(): DbConn {
   return {
     query: async (sql: string): Promise<RawResult> => {
       queries.push(sql)
       if (breakQueries) throw new LostConnection()
-      if (sql === 'SELECT DATABASE()') return { kind: 'rows', columns: ['DATABASE()'], rows: [[dbAnswer]] }
+      if (sql === 'COMMIT' || sql === 'ROLLBACK') inTx = false
+      if (sql === 'SELECT DATABASE()') {
+        if (probeOpensTx) inTx = true
+        return { kind: 'rows', columns: ['DATABASE()'], rows: [[dbAnswer]] }
+      }
       if (sql.includes('nope')) throw new SqlError(1146, '42S02', 'no such table')
       return { kind: 'rows', columns: ['n'], rows: [[1]] }
     },
@@ -72,6 +77,7 @@ beforeEach(() => {
   lostCbs = []
   breakQueries = false
   dbAnswer = 'demo'
+  probeOpensTx = false
 })
 
 interface Reply { status: number; headers: Record<string, string | string[] | undefined>; text: string; json: () => any }
@@ -239,6 +245,23 @@ describe('api flow', () => {
     expect((await api('/api/query', { body: { sql: 'BEGIN' } })).json().inTransaction).toBe(true)
     inTx = false
     expect((await api('/api/query', { body: { sql: 'ROLLBACK' } })).json().inTransaction).toBe(false)
+  })
+
+  it('rolls back a transaction that only the database check opened', async () => {
+    await connect()
+    probeOpensTx = true
+    const r = await api('/api/query', { body: { sql: 'COMMIT' } })
+    expect(r.json().inTransaction).toBe(false)
+    expect(queries).toEqual(['COMMIT', 'SELECT DATABASE()', 'ROLLBACK'])
+  })
+
+  it('leaves a user transaction alone', async () => {
+    await connect()
+    probeOpensTx = true
+    inTx = true
+    const r = await api('/api/query', { body: { sql: 'SELECT 1' } })
+    expect(r.json().inTransaction).toBe(true)
+    expect(queries).not.toContain('ROLLBACK')
   })
 
   it('reports a SQL failure in the body, not the status', async () => {

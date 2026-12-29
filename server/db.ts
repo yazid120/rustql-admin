@@ -148,3 +148,14 @@ export async function currentDatabase(conn: DbConn): Promise<string | null> {
   const v = r.kind === 'rows' ? r.rows[0]?.[0] : null
   return typeof v === 'string' ? v : null
 }
+
+// Reads the current database without leaving a trace on the transaction state.
+// Under autocommit = 0 the engine opens a transaction for any statement, a read
+// too, so if the check itself opened one, roll it back (it only read) and report
+// the state from before.
+export async function probeDatabase(conn: DbConn): Promise<{ database: string | null; inTransaction: boolean }> {
+  const before = conn.inTransaction()
+  const database = await currentDatabase(conn)
+  if (!before && conn.inTransaction()) await conn.query('ROLLBACK')
+  return { database, inTransaction: before }
+}

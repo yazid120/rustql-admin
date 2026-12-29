@@ -123,7 +123,7 @@ export function DatabasesPage(p: { onOpen(name: string): void }) {
                       <button type="button" disabled={current || inTransaction} onClick={() =>
                           void switchDatabase(d.name).then((f) =>
                             setMessage(f ? `ERROR ${f.code} (${f.sqlState}): ${f.message}` : null),
-                          )
+                          ).catch((e: unknown) => setMessage(e instanceof Error ? e.message : 'Could not switch database'))
                         }>Use</button>
                       <button type="button" onClick={() => setRenaming(renaming === d.name ? null : d.name)}>Rename</button>
                       <button
