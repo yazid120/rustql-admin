@@ -41,12 +41,21 @@ Set `PORT` to change the backend port. Fill in host, port, user and password on 
 - SQL tab: multi-statement scripts (Ctrl+Enter), per-statement results, `Explain` plan view.
 - Transaction awareness: an open transaction is flagged, and disconnecting rolls it back.
 
+## Databases
+
+Needs RustQL milestone 8 or newer: start the server with `--datadir <folder>` (a folder of databases) or with a `.db` file (one starting database).
+
+- The sidebar picker switches the current database; the header shows `{database} @ {server}`, or `no database @ {server}` when none is selected. Typing `USE other` in the SQL tab is followed by the picker, table list and header.
+- The Databases overview lists every database with its size, creation time and tables, and creates, renames and drops them. Each database has its own page with its creation statement and a summary of its tables.
+- Names are 1 to 64 characters from `A-Z a-z 0-9 _ $`.
+- Dropping needs the database's name typed to confirm. The engine refuses to drop a database another connection is using.
+- Switching database is refused while a transaction is open (commit or roll back first); the picker and the switch button are disabled meanwhile.
+
 ## Limits
 
 These come from the engine, not the tool:
 
 - No `ALTER TABLE`: columns cannot be changed after creation.
-- A single database per server.
 - No users or privileges to manage.
 
 ## Security notes
@@ -79,5 +88,5 @@ $env:RUSTQL_TEST_PORT='3399'; $env:RUSTQL_TEST_PASSWORD='<password>'; npx vitest
 Start a throwaway server for them (from WSL, in the RustQL checkout):
 
 ```
-rm -f /tmp/rqa-it.db*; target/release/rustql --serve /tmp/rqa-it.db --port 3399 --password <password>
+rm -rf /tmp/rqa-it && mkdir -p /tmp/rqa-it; target/release/rustql --serve /tmp/rqa-it/it.db --port 3399 --password <password>
 ```

@@ -166,6 +166,21 @@ describe('SessionStore', () => {
       expect(s.database).toBeNull()
     })
 
+    it('reconnect reports the database the new connection is really in', async () => {
+      const store = new SessionStore({
+        connect: async () => ({ conn: fakeConn((q) => {
+          if (q.startsWith('USE')) throw new SqlError(1049, '42000', 'Unknown database')
+        }).conn, database: 'start' }),
+      })
+      const s = await store.create(creds)
+      s.database = 'shop'
+      await store.reconnect(s)
+      expect(s.database).toBe('start')
+      s.database = null
+      await store.reconnect(s)
+      expect(s.database).toBe('start')
+    })
+
     it('reconnect with no database sends no USE', async () => {
       const { store, sql } = setupDb(null)
       const s = await store.create(creds)

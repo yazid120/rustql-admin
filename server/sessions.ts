@@ -57,13 +57,16 @@ export class SessionStore {
   }
 
   async reconnect(s: Session): Promise<void> {
-    const { conn } = await this.connect(s.creds)
-    let database = s.database
-    if (database !== null) {
+    const { conn, database: landed } = await this.connect(s.creds)
+    // A new connection starts in the server's own choice; report that unless
+    // the remembered database can be re-selected.
+    let database = landed
+    if (s.database !== null) {
       try {
-        await conn.query(`USE ${quoteIdent(database)}`)
+        await conn.query(`USE ${quoteIdent(s.database)}`)
+        database = s.database
       } catch (e) {
-        if (e instanceof SqlError && e.code === 1049) database = null
+        if (e instanceof SqlError && e.code === 1049) database = landed
         else if (!(e instanceof SqlError)) {
           await conn.close().catch(() => {})
           throw e
