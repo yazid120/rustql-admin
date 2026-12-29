@@ -77,6 +77,11 @@ export function Sidebar(p: { view: View | null; onOpen(v: View): void }) {
         <button type="button" onClick={() => setTick((t) => t + 1)}>Refresh</button>
       </div>
       {database === null && <p className="muted">Choose a database</p>}
+      {database !== null && (
+        <button type="button" className="link-button db-name" aria-label={`Open database ${database}`} onClick={() => p.onOpen({ kind: 'database', name: database })}>
+          {database}
+        </button>
+      )}
       {database !== null && tables && tables.length === 0 && <p className="muted">No tables yet</p>}
       <ul>
         {database !== null && tables?.map((t) => (

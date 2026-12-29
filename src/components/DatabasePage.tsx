@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react'
+import { countAll } from '../sql/build.ts'
+import { createdLocal, formatBytes, parseDatabaseStatus } from '../sql/databases.ts'
+import type { DatabaseStatus } from '../sql/databases.ts'
+import { parseDescribe, parseIndexes, primaryKey } from '../sql/schema.ts'
+import { quoteIdent, quoteString } from '../sql/quote.ts'
+import { useSession } from '../session.tsx'
+import type { SqlFailure } from '../../shared/api.ts'
+import { failureText } from './BrowseTab.tsx'
+
+interface TableMeta {
+  name: string
+  rows: string
+  columns: number
+  indexes: number
+  primary: string
+}
+
+export function DatabasePage(p: { name: string }) {
+  const { run, schemaVersion, database, inTransaction, switchDatabase } = useSession()
+  const [create, setCreate] = useState<string | null>(null)
+  const [status, setStatus] = useState<DatabaseStatus | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [meta, setMeta] = useState<TableMeta[] | null>(null)
+  const [switchError, setSwitchError] = useState<SqlFailure | null>(null)
+  const current = database !== null && database.toLowerCase() === p.name.toLowerCase()
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const created = await run(`SHOW CREATE DATABASE ${quoteIdent(p.name)}`)
+      const st = await run(`SHOW DATABASE STATUS LIKE ${quoteString(p.name)}`)
+      if (cancelled) return
+      const c = created.results[0]
+      setCreate(c?.kind === 'rows' ? String(c.rows[0]?.[c.columns.indexOf('Create Database')] ?? '') : null)
+      const s = st.results[0]
+      setStatus(s?.kind === 'rows' ? (parseDatabaseStatus(s).find((d) => d.name.toLowerCase() === p.name.toLowerCase()) ?? null) : null)
+      setMessage(failureText(created) ?? failureText(st))
+    })().catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [run, p.name, schemaVersion])
+
+  useEffect(() => {
+    if (!current) return
+    let cancelled = false
+    ;(async () => {
+      const shown = await run('SHOW TABLES')
+      const first = shown.results[0]
+      const names = first?.kind === 'rows' ? first.rows.map((r) => String(r[0])) : []
+      const counted = names.length > 0 ? await run(countAll(names)) : null
+      const out: TableMeta[] = []
+      for (const [i, name] of names.entries()) {
+        const d = (await run(`DESCRIBE ${quoteIdent(name)}`)).results[0]
+        const x = (await run(`SHOW INDEX FROM ${quoteIdent(name)}`)).results[0]
+        const c = counted?.results[i]
+        const indexes = x?.kind === 'rows' ? parseIndexes(x) : []
+        out.push({
+          name,
+          rows: c?.kind === 'rows' ? String(c.rows[0]?.[0] ?? '') : '',
+          columns: d?.kind === 'rows' ? parseDescribe(d).length : 0,
+          indexes: indexes.length,
+          primary: primaryKey(indexes).join(', '),
+        })
+      }
+      if (!cancelled) setMeta(out)
+    })().catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [run, current, schemaVersion])
+
+  return (
+    <div className="database-page">
+      {message && <p className="error" role="alert">{message}</p>}
+      {create !== null && <pre>{create}</pre>}
+      {status && (
+        <dl>
+          <dt>Tables</dt>
+          <dd>{status.tables}</dd>
+          <dt>Size</dt>
+          <dd><span title={`${status.totalLength} bytes`}>{formatBytes(status.totalLength)}</span></dd>
+          <dt>Created</dt>
+          <dd>{createdLocal(status.created)}</dd>
+          <dt>Format</dt>
+          <dd>{status.format}</dd>
+        </dl>
+      )}
+      {current ? (
+        meta && (
+          <div className="table-scroll">
+            <table className="grid">
+              <thead>
+                <tr>
+                  <th>Table</th>
+                  <th>Rows</th>
+                  <th>Columns</th>
+                  <th>Indexes</th>
+                  <th>Primary key</th>
+                </tr>
+              </thead>
+              <tbody>
+                {meta.map((t) => (
+                  <tr key={t.name}>
+                    <td>{t.name}</td>
+                    <td>{t.rows}</td>
+                    <td>{t.columns}</td>
+                    <td>{t.indexes}</td>
+                    <td>{t.primary}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : (
+        <div>
+          <button
+            type="button"
+            disabled={inTransaction}
+            onClick={() => {
+              setSwitchError(null)
+              void switchDatabase(p.name).then(setSwitchError)
+            }}
+          >
+            Switch to this database
+          </button>
+          {inTransaction && <p className="muted">Commit or roll back to switch database.</p>}
+          {switchError && (
+            <p className="error" role="alert">{`ERROR ${switchError.code} (${switchError.sqlState}): ${switchError.message}`}</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

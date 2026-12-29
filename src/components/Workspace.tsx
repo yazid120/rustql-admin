@@ -5,6 +5,7 @@ import { BrowseTab } from './BrowseTab.tsx'
 import { StructureTab } from './StructureTab.tsx'
 import { SqlTab } from './SqlTab.tsx'
 import { NewTableForm } from './NewTableForm.tsx'
+import { DatabasePage } from './DatabasePage.tsx'
 import { DatabasesPage } from './DatabasesPage.tsx'
 import { Header } from './Header.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -23,7 +24,7 @@ function MainPane(p: { view: View | null; onOpen(v: View): void; onTab(tab: Tab)
   if (v.kind === 'new-table') return <section><h2>New table</h2><NewTableForm onCreated={p.onCreated} /></section>
   if (v.kind === 'sql') return <section><h2>SQL console</h2><SqlTab /></section>
   if (v.kind === 'databases') return <section><h2>Databases</h2><DatabasesPage onOpen={(name) => p.onOpen({ kind: 'database', name })} /></section>
-  if (v.kind === 'database') return <section><h2>{v.name}</h2></section>
+  if (v.kind === 'database') return <section><h2>{v.name}</h2><DatabasePage name={v.name} /></section>
   return (
     <section>
       <h2>{v.table}</h2>
