@@ -26,8 +26,11 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
   const [pending, setPending] = useState<Pending | null>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const busy = useRef(false)
+  // Set while a DROP TABLE for this table is in flight or done: the schemaVersion bump it causes must not reload a vanished table.
+  const dropping = useRef(false)
 
   useEffect(() => {
+    if (dropping.current) return
     let cancelled = false
     ;(async () => {
       const described = await run(`DESCRIBE ${quoteIdent(p.table)}`)
@@ -60,10 +63,12 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
   async function confirm() {
     if (!pending || busy.current) return
     busy.current = true
+    dropping.current = pending.kind === "drop-table"
     try {
       const res = await run(pending.sql)
       const err = failureText(res)
       if (err) {
+        dropping.current = false
         setDialogError(err)
         return
       }
@@ -76,6 +81,7 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
       }
       if (kind === 'drop-table') p.onDropped()
     } catch (e) {
+      dropping.current = false
       setPending(null)
       if (!(e instanceof ApiError)) throw e
     } finally {

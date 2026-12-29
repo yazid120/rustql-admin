@@ -140,6 +140,9 @@ describe('StructureTab', () => {
     release()
     await waitFor(() => expect(onDropped).toHaveBeenCalledTimes(1))
     expect(api.sent.filter((s) => s === 'DROP TABLE `users`').length).toBe(1)
+    await new Promise((r) => setTimeout(r, 20))
+    const afterDrop = api.sent.slice(api.sent.indexOf('DROP TABLE `users`') + 1)
+    expect(afterDrop.filter((s) => s.startsWith('DESCRIBE') || s.startsWith('SHOW INDEX'))).toEqual([])
   })
 
   it('warns in all three dialogs while a transaction is open', async () => {
