@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import { useSession } from '../session.tsx'
+import { failureText } from './BrowseTab.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 
 export function Header() {
   const s = useSession()
   const [confirming, setConfirming] = useState(false)
 
+  const [txError, setTxError] = useState<string | null>(null)
+
   const tx = (sql: 'COMMIT' | 'ROLLBACK') => () => {
-    s.run(sql).catch(() => {})
+    s.run(sql)
+      .then((res) => setTxError(failureText(res)))
+      .catch(() => {}) // session-level failures are surfaced by the session itself
   }
 
   return (
@@ -22,6 +27,7 @@ export function Header() {
           <button type="button" onClick={tx('ROLLBACK')}>Rollback</button>
         </span>
       )}
+      {txError && <span className="error" role="alert">{txError}</span>}
       <button
         type="button"
         onClick={() => (s.inTransaction ? setConfirming(true) : void s.disconnect())}

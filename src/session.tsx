@@ -82,8 +82,13 @@ export function SessionProvider(p: {
   }, [api])
 
   const disconnect = useCallback(async () => {
-    await api.disconnect()
-    onEnded.current('disconnected')
+    try {
+      await api.disconnect()
+    } catch {
+      // the browser session ends either way; the backend drops the idle session on its own
+    } finally {
+      onEnded.current('disconnected')
+    }
   }, [api])
 
   const value = useMemo(

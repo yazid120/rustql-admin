@@ -20,7 +20,7 @@ export function fakeApi(h: Handlers): Api & { sent: string[] } {
     session: h.session ?? (() => Promise.reject(new ApiError('none', 'No session'))),
     connect: h.connect ?? (() => Promise.resolve(DEFAULT_INFO)),
     reconnect: h.reconnect ?? (() => Promise.resolve(DEFAULT_INFO)),
-    disconnect: () => Promise.resolve(),
+    disconnect: h.disconnect ?? (() => Promise.resolve()),
     query: async (sql) => {
       sent.push(sql)
       return h.query ? h.query(sql) : response([])

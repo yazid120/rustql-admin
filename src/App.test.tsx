@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
@@ -115,6 +115,43 @@ describe('transactions', () => {
     await screen.findByText('Transaction open')
     await userEvent.click(screen.getByRole('button', { name: 'Rollback' }))
     expect(api.sent).toContain('ROLLBACK')
+  })
+
+  it('shows a failed COMMIT and clears it on the next successful action', async () => {
+    let failCommit = true
+    const api = fakeApi({
+      session: inSession,
+      query: (sql) => {
+        if (sql === 'COMMIT' && failCommit)
+          return response([], { error: { sql, code: 1213, sqlState: '40001', message: 'Deadlock found' }, inTransaction: true })
+        return response(sql === 'SHOW TABLES' ? [rowsResult(sql, ['t'], [])] : [okResult(sql, 0)], { inTransaction: true })
+      },
+    })
+    render(<App api={api} />)
+    await screen.findByText('No tables yet')
+    await userEvent.click(screen.getByRole('button', { name: '+ New table' }))
+    await api.query('BEGIN')
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    await screen.findByText('Transaction open')
+    await userEvent.click(screen.getByRole('button', { name: 'Commit' }))
+    const header = screen.getByRole('banner')
+    expect(await within(header).findByRole('alert')).toHaveTextContent('ERROR 1213 (40001): Deadlock found')
+    expect(screen.getByText('Transaction open')).toBeInTheDocument()
+    failCommit = false
+    await userEvent.click(screen.getByRole('button', { name: 'Rollback' }))
+    await waitFor(() => expect(within(header).queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('ends the session locally when the disconnect call fails', async () => {
+    const api = fakeApi({
+      session: inSession,
+      disconnect: () => Promise.reject(new Error('network down')),
+      query: (sql) => response([rowsResult(sql, ['t'], [])]),
+    })
+    render(<App api={api} />)
+    await screen.findByText('No tables yet')
+    await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+    expect(await screen.findByRole('button', { name: 'Connect' })).toBeInTheDocument()
   })
 
   it('confirms disconnect only inside a transaction', async () => {
