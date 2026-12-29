@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSession } from '../session.tsx'
 import type { View } from '../session.tsx'
 import { BrowseTab } from './BrowseTab.tsx'
+import { StructureTab } from './StructureTab.tsx'
 import { Header } from './Header.tsx'
 import { Sidebar } from './Sidebar.tsx'
 
@@ -12,7 +13,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'sql', label: 'SQL' },
 ]
 
-function MainPane(p: { view: View | null; onTab(tab: Tab): void }) {
+function MainPane(p: { view: View | null; onTab(tab: Tab): void; onDropped(): void }) {
   const v = p.view
   if (!v) return <p className="muted">Select a table, or create a new one.</p>
   // Tasks 8-11 replace each placeholder body below.
@@ -36,7 +37,13 @@ function MainPane(p: { view: View | null; onTab(tab: Tab): void }) {
         ))}
       </div>
       <div role="tabpanel" className="tab-body">
-        {v.tab === 'browse' ? <BrowseTab key={v.table} table={v.table} /> : <p className="muted">{v.tab} for {v.table}</p>}
+        {v.tab === 'browse' ? (
+          <BrowseTab key={v.table} table={v.table} />
+        ) : v.tab === 'structure' ? (
+          <StructureTab key={v.table} table={v.table} onDropped={p.onDropped} />
+        ) : (
+          <p className="muted">{v.tab} for {v.table}</p>
+        )}
       </div>
     </section>
   )
@@ -60,6 +67,7 @@ export function Workspace() {
           <MainPane
             view={view}
             onTab={(tab) => setView((cur) => (cur?.kind === 'table' ? { ...cur, tab } : cur))}
+            onDropped={() => setView({ kind: 'sql' })}
           />
         </main>
       </div>

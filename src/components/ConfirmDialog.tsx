@@ -4,6 +4,7 @@ export function ConfirmDialog(p: {
   title: string
   sql: string
   warning?: string
+  error?: string | null
   confirmLabel: string
   onConfirm(): void
   onCancel(): void
@@ -24,6 +25,7 @@ export function ConfirmDialog(p: {
         <h2 id="confirm-title">{p.title}</h2>
         {p.warning && <p className="warning">{p.warning}</p>}
         <pre className="sql-preview">{p.sql}</pre>
+        {p.error && <p className="error" role="alert">{p.error}</p>}
         <div className="dialog-actions">
           <button type="button" ref={cancelRef} onClick={p.onCancel}>Cancel</button>
           <button type="button" className="btn-primary" onClick={p.onConfirm}>{p.confirmLabel}</button>
