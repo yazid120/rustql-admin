@@ -41,7 +41,7 @@ Anti-goals (would make it a failure even if it works):
 - Separate repo `rustql-admin`; never modifies `RustQL` or `rustql-site`.
 - TypeScript throughout. Frontend: Vite + React + TypeScript, the same stack as `rustql-site`. Backend: Node (24, already installed) + TypeScript.
 - Small dependency set: `mysql2` for the backend. No UI, CSS or chart libraries; hand-written CSS in the site's clean light look (white background, dark text, rust-orange `#b7410e` accent).
-- Talks to RustQL only over its MySQL protocol, as plain text queries: `mysql2`'s `query()` with client-side `?` escaping. Never `execute()`, because RustQL has no server-side prepared statements (`COM_STMT_*`).
+- Talks to RustQL only over its MySQL protocol, as plain text queries through `mysql2`'s `query()`, with values escaped by the tool itself (see §7). Never `execute()`, because RustQL has no server-side prepared statements (`COM_STMT_*`).
 - Backend listens on `127.0.0.1` only.
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. No credentials in the repo.
 
@@ -139,7 +139,7 @@ Fields: host (`127.0.0.1`), port (`3307`), user (`root`), password (empty). Ther
 - Otherwise the save counts as done.
 
 A delete that affects 0 rows gives the same message. Concurrent edits to non-key columns by another session are not detected (last write wins), as in phpMyAdmin.
-- **Quoting.** Every identifier the tool puts into SQL is backtick-quoted with embedded backticks doubled; every value goes through `mysql2`'s escaping (`?` placeholders in `query()`). Free SQL in the SQL tab is sent as typed.
+- **Quoting.** Every identifier the tool puts into SQL is backtick-quoted with embedded backticks doubled; every value goes through the tool's own string escaper, which follows RustQL's lexer: `\` becomes `\\`, `'` becomes `''`, NUL becomes `\0`, and everything else (including carriage returns) is left raw. Not `mysql2`'s escaping: it writes a carriage return as `\r`, which RustQL reads as the letter `r` (found while planning, 2026-12-29). The frontend builds every statement, so the SQL a form previews is exactly the SQL that runs. Free SQL in the SQL tab is sent as typed.
 - **Confirmation.** Drop table, drop index and delete row always ask, naming the object.
 - **Values.** The backend asks `mysql2` for `dateStrings: true` and `supportBigNumbers` + `bigNumberStrings`, so dates are never shifted by time zone and `BIGINT` values never lose precision.
 - **Sessions and password.** Connecting opens one `mysql2` connection held by the backend for that browser session, identified by a random session id in an `HttpOnly`, `SameSite=Strict` cookie. The password is kept only in the backend process memory for the life of the session, so "Reconnect" after a lost connection is one click. It is never sent back to the browser, put in browser storage, logged, or written to disk. Disconnect, or 30 minutes idle, closes the connection and forgets the password.
