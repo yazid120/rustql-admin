@@ -78,3 +78,6 @@ input { font: inherit; padding: 6px 10px; border: 1px solid var(--border); borde
 .field { display: grid; grid-template-columns: 140px 1fr auto; align-items: center; gap: 8px; }
 .null-toggle { color: var(--muted); font-size: 0.9rem; }
 textarea { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+
+.db-picker { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 8px; }
+.db-picker select { max-width: 100%; }

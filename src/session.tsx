@@ -2,18 +2,28 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { ApiError } from './api.ts'
 import type { Api } from './api.ts'
-import type { QueryResponse, SessionInfo } from '../shared/api.ts'
+import type { QueryResponse, SessionInfo, SqlFailure } from '../shared/api.ts'
+import { useDatabase as useDatabaseSql } from './sql/build.ts'
+
+// the builder is named like a hook; a plain alias keeps the hook lint rules off it
+const selectDatabaseSql: (name: string) => string = useDatabaseSql
 
 export type View =
   | { kind: 'table'; table: string; tab: 'browse' | 'structure' | 'sql' }
   | { kind: 'new-table' }
   | { kind: 'sql' }
+  | { kind: 'databases' }
+  | { kind: 'database'; name: string }
 
 export type EndReason = 'none' | 'expired' | 'disconnected'
 
 export interface SessionValue {
   info: SessionInfo
   inTransaction: boolean
+  /** The current database, or null. Follows every response. */
+  database: string | null
+  /** Runs USE; returns the failure, if any. */
+  switchDatabase(name: string): Promise<SqlFailure | null>
   /** Runs SQL. Tracks transaction and schema changes; rethrows failures. */
   run(sql: string): Promise<QueryResponse>
   schemaVersion: number
@@ -32,7 +42,16 @@ export function useSession(): SessionValue {
 }
 
 // leading whitespace and comments (-- , #, /* */) may come before the keyword
-const SCHEMA_CHANGE = /^(?:\s|--[^\n]*(?:\n|$)|#[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(?:CREATE|DROP)\b/i
+const SCHEMA_CHANGE = /^(?:\s|--[^\n]*(?:\n|$)|#[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(?:CREATE|DROP|RENAME)\b/i
+
+interface Db {
+  name: string | null
+  moves: number
+}
+
+function moveTo(cur: Db, name: string | null): Db {
+  return cur.name === name ? cur : { name, moves: cur.moves + 1 }
+}
 
 export function SessionProvider(p: {
   api: Api
@@ -43,6 +62,8 @@ export function SessionProvider(p: {
   const { api, info } = p
   const [inTransaction, setInTransaction] = useState(info.inTransaction)
   const [schemaVersion, setSchemaVersion] = useState(0)
+  // `moves` counts database changes; they refresh the sidebar like schema changes do
+  const [db, setDb] = useState({ name: info.database, moves: 0 })
   const [lost, setLost] = useState(false)
   const onEnded = useRef(p.onEnded)
   useEffect(() => {
@@ -64,6 +85,7 @@ export function SessionProvider(p: {
       setInTransaction(res.inTransaction)
       const executed = res.results.map((r) => r.sql)
       if (res.error) executed.push(res.error.sql)
+      setDb((cur) => moveTo(cur, res.database))
       if (executed.some((s) => SCHEMA_CHANGE.test(s))) setSchemaVersion((v) => v + 1)
       return res
     },
@@ -75,6 +97,7 @@ export function SessionProvider(p: {
       const next = await api.reconnect()
       setLost(false)
       setInTransaction(next.inTransaction)
+      setDb((cur) => moveTo(cur, next.database))
       setSchemaVersion((v) => v + 1)
     } catch (e) {
       if (e instanceof ApiError && (e.kind === 'none' || e.kind === 'expired')) onEnded.current(e.kind)
@@ -92,9 +115,16 @@ export function SessionProvider(p: {
     }
   }, [api])
 
+  const switchDatabase = useCallback(
+    (name: string) => run(selectDatabaseSql(name)).then((res) => res.error),
+    [run],
+  )
+
+  const { name: database, moves } = db
+  const version = schemaVersion + moves
   const value = useMemo(
-    () => ({ info, inTransaction, run, schemaVersion, lost, reconnect, disconnect }),
-    [info, inTransaction, run, schemaVersion, lost, reconnect, disconnect],
+    () => ({ info, inTransaction, database, switchDatabase, run, schemaVersion: version, lost, reconnect, disconnect }),
+    [info, inTransaction, database, switchDatabase, run, version, lost, reconnect, disconnect],
   )
   return <Ctx.Provider value={value}>{p.children}</Ctx.Provider>
 }

@@ -4,11 +4,26 @@ import { useSession } from '../session.tsx'
 import type { View } from '../session.tsx'
 
 export function Sidebar(p: { view: View | null; onOpen(v: View): void }) {
-  const { run, schemaVersion } = useSession()
+  const { run, schemaVersion, database, inTransaction, switchDatabase } = useSession()
+  const [databases, setDatabases] = useState<string[]>([])
+  const [switchError, setSwitchError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const [tables, setTables] = useState<{ name: string; count: string | null }[] | null>(null)
 
   useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const shown = await run('SHOW DATABASES')
+      const first = shown.results[0]
+      if (!cancelled && first?.kind === 'rows') setDatabases(first.rows.map((r) => String(r[0])))
+    })().catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [run, schemaVersion, tick])
+
+  useEffect(() => {
+    if (database === null) return
     let cancelled = false
     ;(async () => {
       const shown = await run('SHOW TABLES')
@@ -29,20 +44,42 @@ export function Sidebar(p: { view: View | null; onOpen(v: View): void }) {
     return () => {
       cancelled = true
     }
-  }, [run, schemaVersion, tick])
+  }, [run, schemaVersion, tick, database])
 
   const active = p.view?.kind === 'table' ? p.view.table : null
 
   return (
     <nav className="sidebar" aria-label="Tables">
+      <div className="db-picker">
+        <select
+          aria-label="Database"
+          value={database ?? ''}
+          disabled={inTransaction}
+          onChange={(e) => {
+            setSwitchError(null)
+            void switchDatabase(e.target.value).then((f) =>
+              setSwitchError(f ? `ERROR ${f.code} (${f.sqlState}): ${f.message}` : null),
+            )
+          }}
+        >
+          {database === null && <option value="">No database</option>}
+          {databases.map((d) => (
+            <option key={d} value={d}>{d}</option>
+          ))}
+        </select>
+        {inTransaction && <span className="muted">Commit or roll back to switch database.</span>}
+        {switchError && <p className="error" role="alert">{switchError}</p>}
+        <button type="button" onClick={() => p.onOpen({ kind: 'databases' })}>Databases</button>
+      </div>
       <div className="sidebar-actions">
-        <button type="button" onClick={() => p.onOpen({ kind: 'new-table' })}>+ New table</button>
+        {database !== null && <button type="button" onClick={() => p.onOpen({ kind: 'new-table' })}>+ New table</button>}
         <button type="button" onClick={() => p.onOpen({ kind: 'sql' })}>SQL console</button>
         <button type="button" onClick={() => setTick((t) => t + 1)}>Refresh</button>
       </div>
-      {tables && tables.length === 0 && <p className="muted">No tables yet</p>}
+      {database === null && <p className="muted">Choose a database</p>}
+      {database !== null && tables && tables.length === 0 && <p className="muted">No tables yet</p>}
       <ul>
-        {tables?.map((t) => (
+        {database !== null && tables?.map((t) => (
           <li key={t.name}>
             <button
               type="button"

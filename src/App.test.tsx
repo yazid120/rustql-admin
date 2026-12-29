@@ -56,7 +56,7 @@ describe('sidebar', () => {
     expect(screen.getByRole('button', { name: 'orders 340' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ New table' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'SQL console' })).toBeInTheDocument()
-    expect(api.sent).toEqual(['SHOW TABLES', 'SELECT COUNT(*) FROM `users`; SELECT COUNT(*) FROM `orders`'])
+    expect(api.sent).toEqual(['SHOW DATABASES', 'SHOW TABLES', 'SELECT COUNT(*) FROM `users`; SELECT COUNT(*) FROM `orders`'])
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     await screen.findByRole('button', { name: 'users 12' })
     expect(api.sent.filter((s) => s === 'SHOW TABLES')).toHaveLength(2)
@@ -69,7 +69,7 @@ describe('sidebar', () => {
     })
     render(<App api={api} />)
     expect(await screen.findByText('No tables yet')).toBeInTheDocument()
-    expect(api.sent).toEqual(['SHOW TABLES'])
+    expect(api.sent).toEqual(['SHOW DATABASES', 'SHOW TABLES'])
   })
 
   it('opens a table on the browse tab', async () => {

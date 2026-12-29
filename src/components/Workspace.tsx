@@ -21,6 +21,8 @@ function MainPane(p: { view: View | null; onTab(tab: Tab): void; onDropped(): vo
   // Tasks 8-11 replace each placeholder body below.
   if (v.kind === 'new-table') return <section><h2>New table</h2><NewTableForm onCreated={p.onCreated} /></section>
   if (v.kind === 'sql') return <section><h2>SQL console</h2><SqlTab /></section>
+  if (v.kind === 'databases') return <section><h2>Databases</h2></section>
+  if (v.kind === 'database') return <section><h2>{v.name}</h2></section>
   return (
     <section>
       <h2>{v.table}</h2>
@@ -54,6 +56,11 @@ function MainPane(p: { view: View | null; onTab(tab: Tab): void; onDropped(): vo
 export function Workspace() {
   const s = useSession()
   const [view, setView] = useState<View | null>(null)
+  const [seenDb, setSeenDb] = useState(s.database)
+  if (seenDb !== s.database) {
+    setSeenDb(s.database)
+    if (view?.kind === 'table' || view?.kind === 'new-table') setView(null)
+  }
   return (
     <div className="workspace">
       <Header />
