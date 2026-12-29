@@ -4,6 +4,12 @@ function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v
 }
 
+// Single source of truth for what counts as an API path: raw req.url, case-sensitive.
+export function isApiPath(url: string): boolean {
+  const path = url.split('?')[0]
+  return path === '/api' || path.startsWith('/api/')
+}
+
 const forbid = (message: string) => ({ status: 403 as const, message })
 
 export function checkRequest(
@@ -24,8 +30,7 @@ export function checkRequest(
     if (type !== 'application/json') return forbid('Content-Type must be application/json')
   }
 
-  const path = req.url.split('?')[0]
-  if (path === '/api' || path.startsWith('/api/')) {
+  if (isApiPath(req.url)) {
     if (first(req.headers['x-rustql-admin']) !== '1') return forbid('Missing X-RustQL-Admin header')
   }
   return null
