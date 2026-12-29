@@ -62,6 +62,23 @@ What the tool can rely on:
 - Backtick-quoted identifiers (`` ` `` doubled inside), string escapes `''` and `\'`.
 - Errors carry MySQL codes and SQLSTATEs (for example `1146 (42S02)`).
 
+Verified against a live RustQL server with `mysql2` 3.27 (spike, 2026-12-29). These all worked:
+
+- login with a password, and `ping`
+- `SHOW DATABASES`, `SHOW TABLES`, `DESCRIBE` and `SHOW INDEX`
+- `?`-escaped values containing quotes, backticks and backslashes
+- the `BIGINT` maximum and dates, which round-trip exactly with the options in §7
+- `EXPLAIN`: one column named `EXPLAIN`, one row per plan line
+- multi-statement batches
+- the in-transaction bit of the server status: `serverStatus` is 3 after `BEGIN` and 2 after `COMMIT`
+
+Findings the design relies on:
+
+- The database name is the database file's name without extension (`demo.db` is `demo`), and there is exactly one. Connecting with a wrong name fails with `1049`.
+- An `UPDATE` that changes no value reports 0 affected rows (RustQL counts changed rows, not matched rows).
+- When a statement in the middle of a batch fails, `mysql2` returns only the error; the results before it are lost.
+- `COUNT(*)` and other `BIGINT` results arrive as strings.
+
 What it cannot do: `ALTER TABLE`, `information_schema`, `SHOW CREATE TABLE`, `SHOW VARIABLES`/`STATUS`, TLS, other users, `KILL`, subqueries, `UNION`, functions other than the five aggregates.
 
 ## 5. Approaches considered
@@ -87,7 +104,7 @@ The terminal prints the URL to open.
 
 ### Connect screen
 
-Fields: host (`127.0.0.1`), port (`3307`), user (`root`), password (empty), database (`demo`, filled from `SHOW DATABASES` after login when left empty). The "Connect" button shows RustQL's own error text on failure (wrong password, server not running: "Can't reach 127.0.0.1:3307. Is the RustQL server running?").
+Fields: host (`127.0.0.1`), port (`3307`), user (`root`), password (empty). There is no database field: after login the backend reads the single database from `SHOW DATABASES` and selects it, and the header shows its name. The "Connect" button shows RustQL's own error text on failure (wrong password, server not running: "Can't reach 127.0.0.1:3307. Is the RustQL server running?").
 
 ### Main screen
 
@@ -112,19 +129,38 @@ Fields: host (`127.0.0.1`), port (`3307`), user (`root`), password (empty), data
 - **Delete row:** asks to confirm, shows the `DELETE` statement.
 - **Structure tab:** columns table (straight from `DESCRIBE`), indexes table (grouped from `SHOW INDEX`, multi-column indexes listed in order), "Add index" form (name, columns in order, unique), "Drop" on each non-primary index, and "Drop table" at the bottom.
 - **New table form:** table name; rows of column definitions (name, type, length for `VARCHAR`, not null, default, auto increment, primary key, unique) with add/remove row; a live preview of the `CREATE TABLE` statement; "Create".
-- **SQL tab:** a textarea (Ctrl+Enter runs), "Run" and "Explain" buttons. Each statement's result is shown in order: a result table, or "N rows affected (last insert id M)", or the error as `ERROR 1146 (42S02): Table 'demo.nope' doesn't exist`. Explain shows the plan tree in monospace. After DDL the sidebar refreshes.
+- **SQL tab:** a textarea (Ctrl+Enter runs), "Run" and "Explain" buttons. The backend splits the text into statements (semicolons inside quotes, backticks and comments do not split) and runs them one at a time, stopping at the first error, so the results before an error are kept. Each statement's result is shown in order: a result table, or "N rows affected (last insert id M)", or the error as `ERROR 1146 (42S02): Table 'demo.nope' doesn't exist`. Explain shows the plan tree in monospace. After DDL the sidebar refreshes.
 
 ## 7. Rules that matter
 
-- **Row identity.** Edit and delete are offered only on tables with a primary key, and address the row with `WHERE` on every primary key column, using the values as loaded. A table without a primary key is browsable and insertable, with a note: "Rows can be edited or deleted only in tables with a primary key." If an edit or delete affects 0 rows, the user is told the row changed or disappeared and the page reloads.
+- **Row identity.** Edit and delete are offered only on tables with a primary key, and address the row with `WHERE` on every primary key column, using the values as loaded. A table without a primary key is browsable and insertable, with a note: "Rows can be edited or deleted only in tables with a primary key." An edit sends only the columns the user changed; saving with nothing changed runs no query. RustQL reports 0 affected rows for an update that changes no value, so a 0 result is followed by a `SELECT` on the primary key:
+
+- If the row is gone (or its key changed), the user is told "This row no longer exists" and the page reloads.
+- Otherwise the save counts as done.
+
+A delete that affects 0 rows gives the same message. Concurrent edits to non-key columns by another session are not detected (last write wins), as in phpMyAdmin.
 - **Quoting.** Every identifier the tool puts into SQL is backtick-quoted with embedded backticks doubled; every value goes through `mysql2`'s escaping (`?` placeholders in `query()`). Free SQL in the SQL tab is sent as typed.
 - **Confirmation.** Drop table, drop index and delete row always ask, naming the object.
 - **Values.** The backend asks `mysql2` for `dateStrings: true` and `supportBigNumbers` + `bigNumberStrings`, so dates are never shifted by time zone and `BIGINT` values never lose precision.
-- **Sessions and password.** Connecting opens one `mysql2` connection held by the backend for that browser session, identified by a random session id in an `HttpOnly`, `SameSite=Strict` cookie. The password is used to log in and is not kept afterwards in browser storage or on disk. Disconnect, or 30 minutes idle, closes the connection.
+- **Sessions and password.** Connecting opens one `mysql2` connection held by the backend for that browser session, identified by a random session id in an `HttpOnly`, `SameSite=Strict` cookie. The password is kept only in the backend process memory for the life of the session, so "Reconnect" after a lost connection is one click. It is never sent back to the browser, put in browser storage, logged, or written to disk. Disconnect, or 30 minutes idle, closes the connection and forgets the password.
+- **Transactions.** The session behaves like one `mysql` client session: a `BEGIN` typed in the SQL tab stays open, and later form edits, deletes and counts run inside it. While the server status says a transaction is open:
+  - The header shows a "Transaction open" badge with Commit and Rollback buttons.
+  - Drop table, Create index and Drop index warn that they commit the open transaction first.
+  - Disconnect warns that it rolls the transaction back. An idle close also rolls it back, and the reconnect message says so.
 - **Other websites cannot drive it.** The backend binds `127.0.0.1`, rejects requests whose `Host` header is not `localhost` or `127.0.0.1` with its port (stops DNS rebinding), and requires every API request to be JSON with a custom header (for example `X-RustQL-Admin: 1`), which a cross-site form or image cannot send.
 - **Errors.** Every RustQL error reaches the screen with its code and message; network loss to RustQL shows "Lost connection to RustQL" with a Reconnect button.
 
-## 8. Left to the builder
+## 8. Calls made after the builder check
+
+These were settled without you; check them while reading:
+
+- Edit conflicts: only a vanished row is detected, not another session's change to non-key columns (§7).
+- Statement splitting happens in the backend, so a failing batch still shows the earlier results (§6).
+- One connection per session, behaving like a `mysql` session, with a "Transaction open" badge and warnings (§7).
+- The password stays in backend memory for the session so Reconnect works (§7).
+- No database field on the connect screen, because a RustQL server has exactly one database (§6).
+
+## 9. Left to the builder
 
 - API shape (routes, JSON payloads), file layout, component breakdown.
 - Whether the backend uses `node:http` or a tiny router, as long as dependencies stay minimal.
