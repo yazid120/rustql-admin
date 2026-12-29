@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { ApiError } from '../api.ts'
+import { splitStatements } from '../../shared/split.ts'
 import { quoteIdent } from '../sql/quote.ts'
 import { useSession } from '../session.tsx'
 import type { QueryResponse } from '../../shared/api.ts'
@@ -11,16 +12,16 @@ export function SqlTab(p: { table?: string }) {
   const [response, setResponse] = useState<QueryResponse | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
-  const latest = useRef(0)
+  const [notice, setNotice] = useState<string | null>(null)
 
   async function submit(sql: string) {
     if (busyRef.current || sql.trim() === '') return
     busyRef.current = true
+    setNotice(null)
     setBusy(true)
-    const ticket = ++latest.current
     try {
       const res = await run(sql)
-      if (ticket === latest.current) setResponse(res)
+      setResponse(res)
     } catch (e) {
       if (!(e instanceof ApiError)) throw e
     } finally {
@@ -30,8 +31,13 @@ export function SqlTab(p: { table?: string }) {
   }
 
   const explain = () => {
-    const body = text.replace(/[\s;]+$/, '')
-    if (body.trim() !== '') void submit(`EXPLAIN ${body}`)
+    const statements = splitStatements(text)
+    if (statements.length === 0) return
+    if (statements.length > 1) {
+      setNotice('Explain works on one statement at a time.')
+      return
+    }
+    void submit(`EXPLAIN ${statements[0]}`)
   }
 
   return (
@@ -55,6 +61,7 @@ export function SqlTab(p: { table?: string }) {
         <button type="button" className="btn-primary" disabled={busy} onClick={() => void submit(text)}>Run</button>
         <button type="button" disabled={busy} onClick={explain}>Explain</button>
       </div>
+      {notice && <p className="error" role="alert">{notice}</p>}
       {response && <ResultView response={response} />}
     </div>
   )

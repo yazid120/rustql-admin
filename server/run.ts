@@ -1,6 +1,6 @@
 import type { SqlFailure, StatementResult } from '../shared/api.ts'
 import { SqlError, type DbConn } from './db.ts'
-import { splitStatements } from './split.ts'
+import { splitStatements } from '../shared/split.ts'
 
 // Runs statements one at a time, stopping at the first SQL error. A lost
 // connection is not a SQL error: it propagates to the caller.

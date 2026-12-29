@@ -96,7 +96,7 @@ describe('SqlTab', () => {
     expect(pre.textContent).toBe('Scan t\n  Filter x')
   })
 
-  it('ignores a stale response and keeps the editor text', async () => {
+  it('blocks an overlapping run and keeps the editor text', async () => {
     let release!: (r: QueryResponse) => void
     const api = setup((sql) =>
       sql === 'slow' ? new Promise<QueryResponse>((res) => (release = res)) : response([okResult(sql, 2)]),
@@ -109,6 +109,28 @@ describe('SqlTab', () => {
     release(response([okResult('slow', 9)]))
     expect(await screen.findByText('9 rows affected')).toBeTruthy()
     expect((editor() as HTMLTextAreaElement).value).toBe('slow')
+  })
+
+  it('Explain refuses multiple statements', async () => {
+    const api = setup(() => response([]))
+    await userEvent.type(editor(), 'SELECT 1; DELETE FROM t')
+    await userEvent.click(screen.getByRole('button', { name: 'Explain' }))
+    expect(api.sent).toEqual([])
+    expect(screen.getByText('Explain works on one statement at a time.')).toBeTruthy()
+  })
+
+  it('Explain keeps a semicolon inside a string', async () => {
+    const api = setup(() => response([]))
+    await userEvent.type(editor(), "SELECT ';'")
+    await userEvent.click(screen.getByRole('button', { name: 'Explain' }))
+    await waitFor(() => expect(api.sent).toEqual(["EXPLAIN SELECT ';'"]))
+  })
+
+  it('Explain ignores a trailing comment', async () => {
+    const api = setup(() => response([]))
+    await userEvent.type(editor(), 'SELECT 1; -- note')
+    await userEvent.click(screen.getByRole('button', { name: 'Explain' }))
+    await waitFor(() => expect(api.sent).toEqual(['EXPLAIN SELECT 1']))
   })
 })
 
