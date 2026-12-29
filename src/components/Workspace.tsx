@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSession } from '../session.tsx'
 import type { View } from '../session.tsx'
+import { BrowseTab } from './BrowseTab.tsx'
 import { Header } from './Header.tsx'
 import { Sidebar } from './Sidebar.tsx'
 
@@ -35,7 +36,7 @@ function MainPane(p: { view: View | null; onTab(tab: Tab): void }) {
         ))}
       </div>
       <div role="tabpanel" className="tab-body">
-        <p className="muted">{v.tab} for {v.table}</p>
+        {v.tab === 'browse' ? <BrowseTab key={v.table} table={v.table} /> : <p className="muted">{v.tab} for {v.table}</p>}
       </div>
     </section>
   )

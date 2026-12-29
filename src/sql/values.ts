@@ -65,3 +65,14 @@ export function cellToField(col: Column, c: Cell): FieldValue {
   if (col.kind === 'datetime') return { null: false, text: text.replace(' ', 'T') }
   return { null: false, text }
 }
+
+/** Primary-key literals taken from a row's values as loaded. */
+export function pkLiterals(columns: Column[], row: Cell[], pk: string[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const name of pk) {
+    const i = columns.findIndex((c) => c.name === name)
+    const col = columns[i]!
+    out[name] = toLiteral(col, cellToField(col, row[i] ?? null))
+  }
+  return out
+}
