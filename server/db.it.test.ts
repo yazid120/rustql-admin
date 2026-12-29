@@ -21,7 +21,7 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('mysql2 adapter', () => {
 
   it('connects and reports the starting database', async () => {
     const { database } = await open()
-    expect(database).toBe('rqa-it')
+    expect(database).toBe('it')
   })
 
   it('returns rows as arrays in column order', async () => {
