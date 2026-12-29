@@ -1,0 +1,114 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import type { ConnectRequest } from '../shared/api.ts'
+import type { DbConn } from './db.ts'
+import { SessionStore } from './sessions.ts'
+
+const creds: ConnectRequest = { host: '127.0.0.1', port: 3306, user: 'root', password: 'pw' }
+
+function fakeConn() {
+  const fake = {
+    closed: 0,
+    lost: [] as Array<() => void>,
+    conn: {
+      query: async () => ({ kind: 'ok', affectedRows: 0, insertId: 0 }),
+      inTransaction: () => false,
+      onLost: (cb: () => void) => { fake.lost.push(cb) },
+      close: async () => { fake.closed++ },
+    } as unknown as DbConn,
+  }
+  return fake
+}
+
+function setup(idleMs?: number) {
+  let t = 1000
+  const conns: ReturnType<typeof fakeConn>[] = []
+  const calls: ConnectRequest[] = []
+  const store = new SessionStore({
+    connect: async (c) => {
+      calls.push(c)
+      const f = fakeConn()
+      conns.push(f)
+      return { conn: f.conn, database: 'db' }
+    },
+    now: () => t,
+    idleMs,
+  })
+  return { store, conns, calls, advance: (ms: number) => { t += ms } }
+}
+
+const MIN = 60_000
+
+describe('SessionStore', () => {
+  it('creates a 43-char base64url id and looks it up', async () => {
+    const { store } = setup()
+    const s = await store.create(creds)
+    expect(s.id).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(s.server).toBe('127.0.0.1:3306')
+    expect(s.database).toBe('db')
+    expect(store.lookup(s.id)).toBe(s)
+  })
+
+  it('returns none for unknown ids', () => {
+    const { store } = setup()
+    expect(store.lookup(undefined)).toBe('none')
+    expect(store.lookup('zzz')).toBe('none')
+  })
+
+  it('sweeps idle sessions and tombstones them', async () => {
+    const { store, conns, advance } = setup()
+    const s = await store.create(creds)
+    advance(30 * MIN + 1)
+    await store.sweep()
+    expect(conns[0].closed).toBe(1)
+    expect(store.lookup(s.id)).toBe('expired')
+  })
+
+  it('lookup touches lastUsed so active sessions survive', async () => {
+    const { store, conns, advance } = setup()
+    const s = await store.create(creds)
+    advance(29 * MIN)
+    expect(store.lookup(s.id)).toBe(s)
+    advance(29 * MIN)
+    await store.sweep()
+    expect(conns[0].closed).toBe(0)
+    expect(store.lookup(s.id)).toBe(s)
+  })
+
+  it('close closes the connection and forgets the session without a tombstone', async () => {
+    const { store, conns } = setup()
+    const s = await store.create(creds)
+    await store.close(s.id)
+    expect(conns[0].closed).toBe(1)
+    expect(store.lookup(s.id)).toBe('none')
+  })
+
+  it('marks the session lost when the connection reports loss', async () => {
+    const { store, conns } = setup()
+    const s = await store.create(creds)
+    conns[0].lost.forEach((cb) => cb())
+    expect(s.lost).toBe(true)
+  })
+
+  it('reconnect reuses creds, clears lost and ignores the old connection', async () => {
+    const { store, conns, calls } = setup()
+    const s = await store.create(creds)
+    conns[0].lost.forEach((cb) => cb())
+    await store.reconnect(s)
+    expect(calls).toEqual([creds, creds])
+    expect(s.lost).toBe(false)
+    expect(s.conn).toBe(conns[1].conn)
+    expect(conns[0].closed).toBe(1)
+    conns[0].lost.forEach((cb) => cb())
+    expect(s.lost).toBe(false)
+    conns[1].lost.forEach((cb) => cb())
+    expect(s.lost).toBe(true)
+  })
+
+  it('create rejects with the connector error and stores nothing', async () => {
+    const err = new Error('nope')
+    const store = new SessionStore({ connect: async () => { throw err } })
+    await expect(store.create(creds)).rejects.toBe(err)
+    expect(store.lookup('anything')).toBe('none')
+  })
+})
