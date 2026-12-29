@@ -19,7 +19,7 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('mysql2 adapter', () => {
     for (const c of opened) await c.close()
   })
 
-  it('connects and selects the single database', async () => {
+  it('connects and reports the starting database', async () => {
     const { database } = await open()
     expect(database).toBe('rqa-it')
   })

@@ -18,7 +18,7 @@ export function Header() {
   return (
     <header className="app-header">
       <span className="logo">⬡ RustQL Admin</span>
-      <span className="muted conn">{s.info.database} @ {s.info.server}</span>
+      <span className="muted conn">{s.info.database ?? "no database"} @ {s.info.server}</span>
       <span className="spacer" />
       {s.inTransaction && (
         <span className="tx">

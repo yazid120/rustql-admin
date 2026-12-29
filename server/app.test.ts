@@ -22,12 +22,14 @@ let inTx: boolean
 let failConnect: Error | null
 let lostCbs: Array<() => void>
 let breakQueries: boolean
+let dbAnswer: string | null
 
 function fakeConn(): DbConn {
   return {
     query: async (sql: string): Promise<RawResult> => {
       queries.push(sql)
       if (breakQueries) throw new LostConnection()
+      if (sql === 'SELECT DATABASE()') return { kind: 'rows', columns: ['DATABASE()'], rows: [[dbAnswer]] }
       if (sql.includes('nope')) throw new SqlError(1146, '42S02', 'no such table')
       return { kind: 'rows', columns: ['n'], rows: [[1]] }
     },
@@ -69,6 +71,7 @@ beforeEach(() => {
   failConnect = null
   lostCbs = []
   breakQueries = false
+  dbAnswer = 'demo'
 })
 
 interface Reply { status: number; headers: Record<string, string | string[] | undefined>; text: string; json: () => any }
@@ -140,6 +143,30 @@ describe('api flow', () => {
     const s = await api('/api/session')
     expect(s.status).toBe(401)
     expect(s.json().error.kind).toBe('none')
+  })
+
+  it('query response carries the current database', async () => {
+    await connect()
+    dbAnswer = 'shop'
+    const q = await api('/api/query', { body: { sql: 'USE shop' } })
+    expect(q.json().database).toBe('shop')
+    expect((await api('/api/session')).json().database).toBe('shop')
+  })
+
+  it('failed batch still reports the database', async () => {
+    await connect()
+    dbAnswer = 'shop'
+    const q = await api('/api/query', { body: { sql: 'SELECT * FROM nope' } })
+    expect(q.json().error).not.toBeNull()
+    expect(q.json().database).toBe('shop')
+  })
+
+  it('null database round-trips', async () => {
+    await connect()
+    dbAnswer = null
+    const q = await api('/api/query', { body: { sql: 'DROP DATABASE demo' } })
+    expect(q.json().database).toBeNull()
+    expect((await api('/api/session')).json().database).toBeNull()
   })
 
   it('disconnect works without a session', async () => {

@@ -1,17 +1,20 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ConnectRequest } from '../shared/api.ts'
-import type { DbConn } from './db.ts'
+import { SqlError, type DbConn } from './db.ts'
 import { SessionStore } from './sessions.ts'
 
 const creds: ConnectRequest = { host: '127.0.0.1', port: 3306, user: 'root', password: 'pw' }
 
-function fakeConn() {
+function fakeConn(onQuery?: (sql: string) => void) {
   const fake = {
     closed: 0,
     lost: [] as Array<() => void>,
     conn: {
-      query: async () => ({ kind: 'ok', affectedRows: 0, insertId: 0 }),
+      query: async (sql: string) => {
+        onQuery?.(sql)
+        return { kind: 'ok', affectedRows: 0, insertId: 0 }
+      },
       inTransaction: () => false,
       onLost: (cb: () => void) => { fake.lost.push(cb) },
       close: async () => { fake.closed++ },
@@ -129,5 +132,46 @@ describe('SessionStore', () => {
     await store.close(s.id)
     await expect(p).rejects.toThrow()
     expect(conns[1].closed).toBe(1)
+  })
+
+  describe('reconnect and the current database', () => {
+    function setupDb(dbName: string | null, useError?: Error) {
+      const sql: string[] = []
+      const store = new SessionStore({
+        connect: async () => ({
+          conn: fakeConn((q) => {
+            sql.push(q)
+            if (useError && q.startsWith('USE')) throw useError
+          }).conn,
+          database: null,
+        }),
+      })
+      return { store, sql, dbName }
+    }
+
+    it('reconnect re-selects the remembered database', async () => {
+      const { store, sql } = setupDb('shop')
+      const s = await store.create(creds)
+      s.database = 'shop'
+      await store.reconnect(s)
+      expect(sql).toEqual(['USE `shop`'])
+      expect(s.database).toBe('shop')
+    })
+
+    it('reconnect after the database was dropped continues with none', async () => {
+      const { store } = setupDb('shop', new SqlError(1049, '42000', 'Unknown database'))
+      const s = await store.create(creds)
+      s.database = 'shop'
+      await store.reconnect(s)
+      expect(s.database).toBeNull()
+    })
+
+    it('reconnect with no database sends no USE', async () => {
+      const { store, sql } = setupDb(null)
+      const s = await store.create(creds)
+      await store.reconnect(s)
+      expect(sql).toEqual([])
+      expect(s.database).toBeNull()
+    })
   })
 })
