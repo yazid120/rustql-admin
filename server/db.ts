@@ -1,6 +1,5 @@
 import mysql from 'mysql2'
 import type { Cell, ConnectRequest } from '../shared/api.ts'
-import { quoteIdent } from '../src/sql/quote.ts'
 
 export type RawResult =
   | { kind: 'rows'; columns: string[]; rows: Cell[][] }
@@ -108,7 +107,7 @@ function wrap(raw: mysql.Connection): DbConn {
   }
 }
 
-export async function connectMysql(c: ConnectRequest): Promise<{ conn: DbConn; database: string }> {
+export async function connectMysql(c: ConnectRequest): Promise<{ conn: DbConn; database: string | null }> {
   const raw = mysql.createConnection({
     host: c.host,
     port: c.port,
@@ -137,13 +136,26 @@ export async function connectMysql(c: ConnectRequest): Promise<{ conn: DbConn; d
 
   const conn = wrap(raw)
   try {
-    const dbs = await conn.query('SHOW DATABASES')
-    const name = dbs.kind === 'rows' ? dbs.rows[0]?.[0] : null
-    if (typeof name !== 'string') throw new ConnectError('RustQL reported no database')
-    await conn.query(`USE ${quoteIdent(name)}`)
-    return { conn, database: name }
+    return { conn, database: await currentDatabase(conn) }
   } catch (e) {
     await conn.close()
     throw e
   }
+}
+
+export async function currentDatabase(conn: DbConn): Promise<string | null> {
+  const r = await conn.query('SELECT DATABASE()')
+  const v = r.kind === 'rows' ? r.rows[0]?.[0] : null
+  return typeof v === 'string' ? v : null
+}
+
+// Reads the current database without leaving a trace on the transaction state.
+// Under autocommit = 0 the engine opens a transaction for any statement, a read
+// too, so if the check itself opened one, roll it back (it only read) and report
+// the state from before.
+export async function probeDatabase(conn: DbConn): Promise<{ database: string | null; inTransaction: boolean }> {
+  const before = conn.inTransaction()
+  const database = await currentDatabase(conn)
+  if (!before && conn.inTransaction()) await conn.query('ROLLBACK')
+  return { database, inTransaction: before }
 }

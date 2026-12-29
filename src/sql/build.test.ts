@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  countAll, countByPk, createIndex, createTable, deleteRow, dropIndex, dropTable, insertRow, selectPage, updateRow,
+  countAll, countByPk, createDatabase, createIndex, createTable, deleteRow, dropDatabase, dropIndex, dropTable, insertRow, renameDatabase, selectPage, updateRow, selectDatabaseSql,
 } from './build.ts'
 import type { ColumnDef } from './build.ts'
 
@@ -45,5 +45,15 @@ describe('createTable', () => {
     expect(() => createTable('t', [])).toThrow('Add at least one column')
     expect(() => createTable('', [def({})])).toThrow('Name the table')
     expect(() => createTable('t', [def({ name: 'a' }), def({ name: 'a' })])).toThrow('Column a appears twice')
+  })
+})
+
+describe('database builders', () => {
+  it('emit the exact SQL', () => {
+    expect(createDatabase('shop')).toBe('CREATE DATABASE `shop`')
+    expect(dropDatabase('shop')).toBe('DROP DATABASE `shop`')
+    expect(renameDatabase('a', 'b')).toBe('RENAME DATABASE `a` TO `b`')
+    expect(selectDatabaseSql('Shop')).toBe('USE `Shop`')
+    expect(selectDatabaseSql('we`ird')).toBe('USE `we``ird`')
   })
 })

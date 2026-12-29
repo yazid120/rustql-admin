@@ -1,18 +1,19 @@
 import { randomBytes } from 'node:crypto'
 import type { ConnectRequest } from '../shared/api.ts'
-import type { DbConn } from './db.ts'
+import { SqlError, type DbConn } from './db.ts'
+import { quoteIdent } from '../src/sql/quote.ts'
 
 export interface Session {
   id: string
   conn: DbConn
   creds: ConnectRequest
-  database: string
+  database: string | null
   server: string
   lastUsed: number
   lost: boolean
 }
 
-export type Connector = (c: ConnectRequest) => Promise<{ conn: DbConn; database: string }>
+export type Connector = (c: ConnectRequest) => Promise<{ conn: DbConn; database: string | null }>
 
 const MAX_TOMBSTONES = 1000
 
@@ -56,7 +57,22 @@ export class SessionStore {
   }
 
   async reconnect(s: Session): Promise<void> {
-    const { conn, database } = await this.connect(s.creds)
+    const { conn, database: landed } = await this.connect(s.creds)
+    // A new connection starts in the server's own choice; report that unless
+    // the remembered database can be re-selected.
+    let database = landed
+    if (s.database !== null) {
+      try {
+        await conn.query(`USE ${quoteIdent(s.database)}`)
+        database = s.database
+      } catch (e) {
+        if (e instanceof SqlError && e.code === 1049) database = landed
+        else if (!(e instanceof SqlError)) {
+          await conn.close().catch(() => {})
+          throw e
+        }
+      }
+    }
     if (this.sessions.get(s.id) !== s) {
       await conn.close().catch(() => {})
       throw new Error('Session no longer exists')

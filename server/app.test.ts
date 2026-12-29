@@ -22,12 +22,19 @@ let inTx: boolean
 let failConnect: Error | null
 let lostCbs: Array<() => void>
 let breakQueries: boolean
+let dbAnswer: string | null
+let probeOpensTx = false
 
 function fakeConn(): DbConn {
   return {
     query: async (sql: string): Promise<RawResult> => {
       queries.push(sql)
       if (breakQueries) throw new LostConnection()
+      if (sql === 'COMMIT' || sql === 'ROLLBACK') inTx = false
+      if (sql === 'SELECT DATABASE()') {
+        if (probeOpensTx) inTx = true
+        return { kind: 'rows', columns: ['DATABASE()'], rows: [[dbAnswer]] }
+      }
       if (sql.includes('nope')) throw new SqlError(1146, '42S02', 'no such table')
       return { kind: 'rows', columns: ['n'], rows: [[1]] }
     },
@@ -69,6 +76,8 @@ beforeEach(() => {
   failConnect = null
   lostCbs = []
   breakQueries = false
+  dbAnswer = 'demo'
+  probeOpensTx = false
 })
 
 interface Reply { status: number; headers: Record<string, string | string[] | undefined>; text: string; json: () => any }
@@ -142,6 +151,30 @@ describe('api flow', () => {
     expect(s.json().error.kind).toBe('none')
   })
 
+  it('query response carries the current database', async () => {
+    await connect()
+    dbAnswer = 'shop'
+    const q = await api('/api/query', { body: { sql: 'USE shop' } })
+    expect(q.json().database).toBe('shop')
+    expect((await api('/api/session')).json().database).toBe('shop')
+  })
+
+  it('failed batch still reports the database', async () => {
+    await connect()
+    dbAnswer = 'shop'
+    const q = await api('/api/query', { body: { sql: 'SELECT * FROM nope' } })
+    expect(q.json().error).not.toBeNull()
+    expect(q.json().database).toBe('shop')
+  })
+
+  it('null database round-trips', async () => {
+    await connect()
+    dbAnswer = null
+    const q = await api('/api/query', { body: { sql: 'DROP DATABASE demo' } })
+    expect(q.json().database).toBeNull()
+    expect((await api('/api/session')).json().database).toBeNull()
+  })
+
   it('disconnect works without a session', async () => {
     expect((await api('/api/disconnect', { method: 'POST', body: {} })).status).toBe(204)
   })
@@ -212,6 +245,23 @@ describe('api flow', () => {
     expect((await api('/api/query', { body: { sql: 'BEGIN' } })).json().inTransaction).toBe(true)
     inTx = false
     expect((await api('/api/query', { body: { sql: 'ROLLBACK' } })).json().inTransaction).toBe(false)
+  })
+
+  it('rolls back a transaction that only the database check opened', async () => {
+    await connect()
+    probeOpensTx = true
+    const r = await api('/api/query', { body: { sql: 'COMMIT' } })
+    expect(r.json().inTransaction).toBe(false)
+    expect(queries).toEqual(['COMMIT', 'SELECT DATABASE()', 'ROLLBACK'])
+  })
+
+  it('leaves a user transaction alone', async () => {
+    await connect()
+    probeOpensTx = true
+    inTx = true
+    const r = await api('/api/query', { body: { sql: 'SELECT 1' } })
+    expect(r.json().inTransaction).toBe(true)
+    expect(queries).not.toContain('ROLLBACK')
   })
 
   it('reports a SQL failure in the body, not the status', async () => {

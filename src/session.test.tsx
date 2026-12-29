@@ -43,3 +43,9 @@ describe('schema change detection', () => {
     expect(await versionAfter(sql)).toBe('version 0')
   })
 })
+
+describe('rename detection', () => {
+  it('refreshes the sidebar for RENAME', async () => {
+    expect(await versionAfter('RENAME DATABASE a TO b')).toBe('version 1')
+  })
+})

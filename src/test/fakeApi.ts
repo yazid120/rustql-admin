@@ -38,7 +38,7 @@ export function okResult(sql: string, affectedRows: number, insertId = 0): OkRes
 
 export function response(
   results: StatementResult[],
-  opts: { error?: SqlFailure; inTransaction?: boolean } = {},
+  opts: { error?: SqlFailure; inTransaction?: boolean; database?: string | null } = {},
 ): QueryResponse {
-  return { results, error: opts.error ?? null, inTransaction: opts.inTransaction ?? false }
+  return { results, error: opts.error ?? null, inTransaction: opts.inTransaction ?? false, database: opts.database === undefined ? 'demo' : opts.database }
 }
