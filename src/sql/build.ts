@@ -108,6 +108,6 @@ export function renameDatabase(from: string, to: string): string {
   return `RENAME DATABASE ${quoteIdent(from)} TO ${quoteIdent(to)}`
 }
 
-export function useDatabase(name: string): string {
+export function selectDatabaseSql(name: string): string {
   return `USE ${quoteIdent(name)}`
 }

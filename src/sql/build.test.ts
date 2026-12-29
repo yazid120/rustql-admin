@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  countAll, countByPk, createDatabase, createIndex, createTable, deleteRow, dropDatabase, dropIndex, dropTable, insertRow, renameDatabase, selectPage, updateRow, useDatabase,
+  countAll, countByPk, createDatabase, createIndex, createTable, deleteRow, dropDatabase, dropIndex, dropTable, insertRow, renameDatabase, selectPage, updateRow, selectDatabaseSql,
 } from './build.ts'
 import type { ColumnDef } from './build.ts'
 
@@ -53,7 +53,7 @@ describe('database builders', () => {
     expect(createDatabase('shop')).toBe('CREATE DATABASE `shop`')
     expect(dropDatabase('shop')).toBe('DROP DATABASE `shop`')
     expect(renameDatabase('a', 'b')).toBe('RENAME DATABASE `a` TO `b`')
-    expect(useDatabase('Shop')).toBe('USE `Shop`')
-    expect(useDatabase('we`ird')).toBe('USE `we``ird`')
+    expect(selectDatabaseSql('Shop')).toBe('USE `Shop`')
+    expect(selectDatabaseSql('we`ird')).toBe('USE `we``ird`')
   })
 })

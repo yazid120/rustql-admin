@@ -3,10 +3,7 @@ import type { ReactNode } from 'react'
 import { ApiError } from './api.ts'
 import type { Api } from './api.ts'
 import type { QueryResponse, SessionInfo, SqlFailure } from '../shared/api.ts'
-import { useDatabase as useDatabaseSql } from './sql/build.ts'
-
-// the builder is named like a hook; a plain alias keeps the hook lint rules off it
-const selectDatabaseSql: (name: string) => string = useDatabaseSql
+import { selectDatabaseSql } from './sql/build.ts'
 
 export type View =
   | { kind: 'table'; table: string; tab: 'browse' | 'structure' | 'sql' }
