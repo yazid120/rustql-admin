@@ -120,7 +120,11 @@ export function DatabasesPage(p: { onOpen(name: string): void }) {
                   <td>{d.format}</td>
                   <td>
                     <div className="row-actions">
-                      <button type="button" disabled={current || inTransaction} onClick={() => void switchDatabase(d.name)}>Use</button>
+                      <button type="button" disabled={current || inTransaction} onClick={() =>
+                          void switchDatabase(d.name).then((f) =>
+                            setMessage(f ? `ERROR ${f.code} (${f.sqlState}): ${f.message}` : null),
+                          )
+                        }>Use</button>
                       <button type="button" onClick={() => setRenaming(renaming === d.name ? null : d.name)}>Rename</button>
                       <button
                         type="button"

@@ -9,7 +9,7 @@ import { Workspace } from './Workspace.tsx'
 const INFO = { database: 'shop', server: '127.0.0.1:3307', inTransaction: false }
 const COLS = ['Database', 'Tables', 'Data_length', 'Log_length', 'Total_length', 'Create_time', 'Format']
 
-function makeQuery(opts: { dropError?: boolean; inTransaction?: boolean } = {}) {
+function makeQuery(opts: { useError?: boolean; dropError?: boolean; inTransaction?: boolean } = {}) {
   let db: string | null = 'shop'
   let names = ['shop', 'blog']
   return (sql: string): QueryResponse => {
@@ -25,6 +25,11 @@ function makeQuery(opts: { dropError?: boolean; inTransaction?: boolean } = {}) 
         ],
         o,
       )
+    }
+    if (sql.startsWith('USE ')) {
+      if (opts.useError) return response([], { ...o, error: { sql, code: 1049, sqlState: '42000', message: "Unknown database 'blog'" } })
+      db = /`(\w+)`/.exec(sql)![1]
+      return response([okResult(sql, 0)], { database: db, inTransaction: false })
     }
     if (sql.startsWith('CREATE DATABASE')) {
       names = [...names, 'orders']
@@ -148,5 +153,18 @@ describe('DatabasesPage', () => {
     expect(within(row('blog')).getByRole('button', { name: 'Use' })).toBeDisabled()
     await userEvent.click(within(row('blog')).getByRole('button', { name: 'Drop' }))
     expect(within(screen.getByRole('dialog')).getByText('This commits the open transaction first.')).toBeInTheDocument()
+  })
+
+  it('Use switches to the database and clears an earlier error', async () => {
+    const api = await setup()
+    await userEvent.click(within(row('blog')).getByRole('button', { name: 'Use' }))
+    await waitFor(() => expect(api.sent).toContain('USE `blog`'))
+    await waitFor(() => expect(row('blog')).toHaveAttribute('aria-current', 'true'))
+  })
+
+  it('a refused Use shows the engine error', async () => {
+    await setup(makeQuery({ useError: true }))
+    await userEvent.click(within(row('blog')).getByRole('button', { name: 'Use' }))
+    expect(await screen.findByText("ERROR 1049 (42000): Unknown database 'blog'")).toBeInTheDocument()
   })
 })
