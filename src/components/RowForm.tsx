@@ -50,7 +50,29 @@ function plan(
   }
 }
 
-function Input(p: { col: Column; id: string; value: FieldState; onChange(text: string): void }) {
+const NOTE_CR = 'Contains carriage returns; edit this value in the SQL tab.'
+
+/** Line breaks do not survive a single-line input, and a textarea cannot keep a carriage return. */
+function textMode(col: Column, original: string | null): 'single' | 'multi' | 'locked' {
+  if (original === null || (col.kind !== 'varchar' && col.kind !== 'text')) return 'single'
+  if (original.includes('\r')) return 'locked'
+  return col.kind === 'text' || original.includes('\n') ? 'multi' : 'single'
+}
+
+function boolStart(col: Column): FieldState {
+  const d = col.default
+  if (d === null) return col.nullable ? { isNull: true, text: '0' } : { isNull: false, text: '0' }
+  const on = /^true$/i.test(d.trim()) || (Number(d) !== 0 && !Number.isNaN(Number(d)))
+  return { isNull: false, text: on ? '1' : '0' }
+}
+
+function Input(p: {
+  col: Column
+  id: string
+  value: FieldState
+  mode: 'single' | 'multi' | 'locked'
+  onChange(text: string): void
+}) {
   const { col, id, value } = p
   const common = {
     id,
@@ -65,9 +87,13 @@ function Input(p: { col: Column; id: string; value: FieldState; onChange(text: s
     case 'double':
       return <input {...common} type="number" step="any" />
     case 'varchar':
-      return <input {...common} type="text" maxLength={col.maxLength ?? undefined} />
+      return p.mode === 'single' ? (
+        <input {...common} type="text" />
+      ) : (
+        <textarea {...common} rows={3} readOnly={p.mode === 'locked'} />
+      )
     case 'text':
-      return <textarea {...common} rows={3} />
+      return <textarea {...common} rows={3} readOnly={p.mode === 'locked'} />
     case 'date':
       return <input {...common} type="date" />
     case 'datetime':
@@ -102,7 +128,7 @@ export function RowForm(p: {
         const f = cellToField(col, p.initial![i] ?? null)
         out[col.name] = f.null ? { isNull: true, text: '' } : { isNull: false, text: f.text }
       } else {
-        out[col.name] = { isNull: false, text: col.kind === 'bool' ? '0' : '' }
+        out[col.name] = col.kind === 'bool' ? boolStart(col) : { isNull: false, text: '' }
       }
     })
     return out
@@ -164,10 +190,13 @@ export function RowForm(p: {
       {p.columns.map((col) => {
         const id = `field-${col.name}`
         const f = fields[col.name]!
+        const original = p.mode === 'edit' ? cellToField(col, p.initial![p.columns.indexOf(col)] ?? null) : null
+        const mode = textMode(col, original && !original.null ? original.text : null)
         return (
           <div className="field" key={col.name}>
             <label htmlFor={id}>{col.name}</label>
-            <Input col={col} id={id} value={f} onChange={(text) => patch(col.name, { text })} />
+            <Input col={col} id={id} value={f} mode={mode} onChange={(text) => patch(col.name, { text })} />
+            {mode === 'locked' && <span className="muted">{NOTE_CR}</span>}
             {col.nullable && (
               <label className="null-toggle">
                 <input

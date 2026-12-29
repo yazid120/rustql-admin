@@ -6,6 +6,7 @@ type Handlers = Partial<{
   session: Api['session']
   connect: Api['connect']
   reconnect: Api['reconnect']
+  disconnect: Api["disconnect"]
   query: (sql: string) => QueryResponse | Promise<QueryResponse>
 }>
 
