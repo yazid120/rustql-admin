@@ -1,8 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { App } from './App.tsx'
+import { httpApi } from './api.ts'
+import './styles/global.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <h1>⬡ RustQL Admin</h1>
+    <App api={httpApi()} />
   </StrictMode>,
 )

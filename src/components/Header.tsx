@@ -1,0 +1,46 @@
+import { useState } from 'react'
+import { useSession } from '../session.tsx'
+import { ConfirmDialog } from './ConfirmDialog.tsx'
+
+export function Header() {
+  const s = useSession()
+  const [confirming, setConfirming] = useState(false)
+
+  const tx = (sql: 'COMMIT' | 'ROLLBACK') => () => {
+    s.run(sql).catch(() => {})
+  }
+
+  return (
+    <header className="app-header">
+      <span className="logo">⬡ RustQL Admin</span>
+      <span className="muted conn">{s.info.database} @ {s.info.server}</span>
+      <span className="spacer" />
+      {s.inTransaction && (
+        <span className="tx">
+          <span className="badge">Transaction open</span>
+          <button type="button" onClick={tx('COMMIT')}>Commit</button>
+          <button type="button" onClick={tx('ROLLBACK')}>Rollback</button>
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={() => (s.inTransaction ? setConfirming(true) : void s.disconnect())}
+      >
+        Disconnect
+      </button>
+      {confirming && (
+        <ConfirmDialog
+          title="Disconnect"
+          sql="ROLLBACK"
+          warning="Disconnecting rolls back the open transaction."
+          confirmLabel="Disconnect"
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false)
+            void s.disconnect()
+          }}
+        />
+      )}
+    </header>
+  )
+}

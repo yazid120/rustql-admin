@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { useSession } from '../session.tsx'
+import type { View } from '../session.tsx'
+import { Header } from './Header.tsx'
+import { Sidebar } from './Sidebar.tsx'
+
+type Tab = 'browse' | 'structure' | 'sql'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'browse', label: 'Browse' },
+  { id: 'structure', label: 'Structure' },
+  { id: 'sql', label: 'SQL' },
+]
+
+function MainPane(p: { view: View | null; onTab(tab: Tab): void }) {
+  const v = p.view
+  if (!v) return <p className="muted">Select a table, or create a new one.</p>
+  // Tasks 8-11 replace each placeholder body below.
+  if (v.kind === 'new-table') return <section><h2>New table</h2></section>
+  if (v.kind === 'sql') return <section><h2>SQL console</h2></section>
+  return (
+    <section>
+      <h2>{v.table}</h2>
+      <div role="tablist" className="tabs">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={v.tab === t.id}
+            className={v.tab === t.id ? 'tab active' : 'tab'}
+            onClick={() => p.onTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" className="tab-body">
+        <p className="muted">{v.tab} for {v.table}</p>
+      </div>
+    </section>
+  )
+}
+
+export function Workspace() {
+  const s = useSession()
+  const [view, setView] = useState<View | null>(null)
+  return (
+    <div className="workspace">
+      <Header />
+      {s.lost && (
+        <div className="banner" role="alert">
+          <span>Lost connection to RustQL</span>
+          <button type="button" onClick={() => void s.reconnect()}>Reconnect</button>
+        </div>
+      )}
+      <div className="layout">
+        <Sidebar view={view} onOpen={setView} />
+        <main className="main">
+          <MainPane
+            view={view}
+            onTab={(tab) => setView((cur) => (cur?.kind === 'table' ? { ...cur, tab } : cur))}
+          />
+        </main>
+      </div>
+    </div>
+  )
+}
