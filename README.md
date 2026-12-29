@@ -1,0 +1,83 @@
+# RustQL Admin
+
+A small local web admin tool for RustQL: browse tables, edit rows, manage indexes and tables, and run SQL, all through RustQL's MySQL protocol server. It is a React frontend served by a thin Node backend that holds one `mysql2` connection per browser session. It is meant for a developer's own machine, not for shared hosting.
+
+## Requirements
+
+- Node 24 or newer.
+- A running RustQL server, started from the RustQL repo:
+
+  ```
+  cargo run --release -p rustql-cli -- --serve demo.db
+  ```
+
+  It listens on `127.0.0.1:3307` by default; `--port N` and `--password PW` are available. The database name is the db file's name without its extension (`demo.db` gives `demo`).
+
+On Windows, RustQL builds and runs in WSL on this setup; WSL forwards `127.0.0.1` ports to Windows, so the admin tool, running natively, reaches it at `127.0.0.1:3307`.
+
+## Usage
+
+```
+npm install
+npm run dev            # backend on 5174 plus Vite on 5173; open http://localhost:5173
+```
+
+or a production-style run:
+
+```
+npm run build
+npm start              # open http://localhost:5174
+```
+
+Set `PORT` to change the backend port. Fill in host, port, user and password on the connect screen; the single database is selected automatically.
+
+## Features
+
+- Table list with row counts, refresh, and a SQL console entry.
+- Browse: 50 rows per page, page numbers, click a header to sort, `NULL` shown distinct from the text "NULL".
+- Insert, edit and delete rows (tables with a primary key) through a form built from `DESCRIBE`, with the exact SQL previewed before it runs.
+- Structure: columns, indexes (including multi-column), add and drop index, drop table.
+- New table form with a live `CREATE TABLE` preview.
+- SQL tab: multi-statement scripts (Ctrl+Enter), per-statement results, `Explain` plan view.
+- Transaction awareness: an open transaction is flagged, and disconnecting rolls it back.
+
+## Limits
+
+These come from the engine, not the tool:
+
+- No `ALTER TABLE`: columns cannot be changed after creation.
+- A single database per server.
+- No users or privileges to manage.
+
+## Security notes
+
+- The backend binds `127.0.0.1` only (port `5174`).
+- Every API request needs the header `X-RustQL-Admin: 1`; POSTs must be `application/json`; `Host` must be `localhost` or `127.0.0.1` on the right port; a present `Origin` must match. Anything else gets 403, which blocks cross-site and DNS-rebinding requests.
+- The session cookie is `HttpOnly` and `SameSite=Strict`, with a 30 minute idle timeout.
+- The connection from the backend to RustQL is plain TCP with no TLS, so use it with a RustQL on localhost only.
+- The password is kept in backend memory for the session only; it is never returned, logged or written to disk.
+
+## Tests
+
+```
+npx vitest --run      # unit and component tests, single run (npm test starts watch mode)
+npm run lint
+```
+
+Integration tests (`server/*.it.test.ts`) are skipped unless a RustQL server is reachable through these variables:
+
+```
+RUSTQL_TEST_PORT=3399 RUSTQL_TEST_PASSWORD=<password> npx vitest --run
+```
+
+That form is bash/WSL syntax. In PowerShell:
+
+```
+$env:RUSTQL_TEST_PORT='3399'; $env:RUSTQL_TEST_PASSWORD='<password>'; npx vitest --run
+```
+
+Start a throwaway server for them (from WSL, in the RustQL checkout):
+
+```
+rm -f /tmp/rqa-it.db*; target/release/rustql --serve /tmp/rqa-it.db --port 3399 --password <password>
+```
