@@ -4,7 +4,7 @@ import { useSession } from '../session.tsx'
 import type { View } from '../session.tsx'
 import { parseGrants, showGrants, summarize } from '../sql/users.ts'
 import { DropUserDialog, NewUserDialog, PasswordDialog, RenameUserDialog } from './AccountDialogs.tsx'
-import { failureMessage, failureText } from './BrowseTab.tsx'
+import { failureMessage, failureText } from '../failure.ts'
 
 interface Summary {
   text: string

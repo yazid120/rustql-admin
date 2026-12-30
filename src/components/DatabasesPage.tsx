@@ -4,7 +4,7 @@ import { createDatabase, dropDatabase, renameDatabase } from '../sql/build.ts'
 import { createdLocal, formatBytes, parseDatabaseStatus, validDatabaseName } from '../sql/databases.ts'
 import type { DatabaseStatus } from '../sql/databases.ts'
 import { useSession } from '../session.tsx'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 
 const NAME_PROBLEM = 'Use 1-64 letters, digits, _ or $.'

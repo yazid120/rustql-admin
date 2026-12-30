@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSession } from '../session.tsx'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 
 export function Header() {

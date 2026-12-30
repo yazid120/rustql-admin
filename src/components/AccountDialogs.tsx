@@ -4,7 +4,7 @@ import { ApiError } from '../api.ts'
 import { useSession } from '../session.tsx'
 import { alterPassword, createUser, dropUser, renameUser, validUser } from '../sql/users.ts'
 import type { AccountName, Host } from '../sql/users.ts'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 
 const USER_PROBLEM = 'User must be 1-32 characters.'

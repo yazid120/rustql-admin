@@ -4,7 +4,7 @@ import { createTable } from '../sql/build.ts'
 import type { ColumnDef, SqlType } from '../sql/build.ts'
 import { ValidationError } from '../sql/values.ts'
 import { useSession } from '../session.tsx'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 
 const TYPES: SqlType[] = ['INT', 'BIGINT', 'TINYINT', 'BOOLEAN', 'DOUBLE', 'VARCHAR', 'TEXT', 'DATE', 'DATETIME']
 
