@@ -73,18 +73,22 @@ export function SessionProvider(p: {
     onEnded.current = p.onEnded
   })
 
+  // Every API call goes through here: a lost or ended session is recorded, the error rethrown.
+  const guard = useCallback(async <T,>(call: () => Promise<T>): Promise<T> => {
+    try {
+      return await call()
+    } catch (e) {
+      if (e instanceof ApiError) {
+        if (e.kind === 'lost') setLost(true)
+        else if (e.kind === 'none' || e.kind === 'expired') onEnded.current(e.kind)
+      }
+      throw e
+    }
+  }, [])
+
   const run = useCallback(
     async (sql: string) => {
-      let res: QueryResponse
-      try {
-        res = await api.query(sql)
-      } catch (e) {
-        if (e instanceof ApiError) {
-          if (e.kind === 'lost') setLost(true)
-          else if (e.kind === 'none' || e.kind === 'expired') onEnded.current(e.kind)
-        }
-        throw e
-      }
+      const res = await guard(() => api.query(sql))
       setInTransaction(res.inTransaction)
       const executed = res.results.map((r) => r.sql)
       if (res.error) executed.push(res.error.sql)
@@ -92,7 +96,7 @@ export function SessionProvider(p: {
       if (executed.some((s) => SCHEMA_CHANGE.test(s))) setSchemaVersion((v) => v + 1)
       return res
     },
-    [api],
+    [api, guard],
   )
 
   const reconnect = useCallback(async () => {
@@ -130,7 +134,7 @@ export function SessionProvider(p: {
 
   const { name: database, moves } = db
   const version = schemaVersion + moves
-  const users = useCallback(() => api.users(), [api])
+  const users = useCallback(() => guard(() => api.users()), [api, guard])
   const value = useMemo(
     () => ({ info, users, inTransaction, database, switchDatabase, run, schemaVersion: version, lost, reconnect, disconnect, endSession }),
     [info, users, inTransaction, database, switchDatabase, run, version, lost, reconnect, disconnect, endSession],

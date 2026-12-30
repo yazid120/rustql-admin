@@ -106,7 +106,7 @@ function PasswordFields(p: { password: string; repeat: string; setPassword(v: st
         <input type="password" value={p.password} onChange={(e) => p.setPassword(e.target.value)} autoComplete="new-password" />
       </label>
       <label>
-        Repeat password
+        Confirm password
         <input type="password" value={p.repeat} onChange={(e) => p.setRepeat(e.target.value)} autoComplete="new-password" />
       </label>
     </>
@@ -191,15 +191,21 @@ export function DropUserDialog(p: Done & { account: AccountName }) {
   const { run, inTransaction } = useSession()
   const isSelf = useIsSelf()
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const name = `${p.account.user}@${p.account.host}`
 
   async function confirm() {
+    if (busy) return
+    setBusy(true)
     try {
       const err = failureText(await run(dropUser(p.account)))
       setError(err)
       if (!err) p.onDone(isSelf(p.account))
     } catch (e) {
-      if (!(e instanceof ApiError)) throw e
+      // session errors are handled by the session; anything else is shown here
+      if (!(e instanceof ApiError)) setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
     }
   }
 

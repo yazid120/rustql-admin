@@ -4,7 +4,7 @@ import { useSession } from '../session.tsx'
 import type { View } from '../session.tsx'
 import { parseGrants, showGrants, summarize } from '../sql/users.ts'
 import { DropUserDialog, NewUserDialog, PasswordDialog, RenameUserDialog } from './AccountDialogs.tsx'
-import { failureText } from './BrowseTab.tsx'
+import { failureMessage, failureText } from './BrowseTab.tsx'
 
 interface Summary {
   text: string
@@ -30,22 +30,29 @@ export function UsersPage(p: { onOpen(v: View): void }) {
       if (cancelled) return
       if ('error' in res) {
         setList(null)
-        setMessage(`ERROR ${res.error.code} (${res.error.sqlState}): ${res.error.message}`)
+        setMessage(failureMessage(res.error))
         return
       }
       setMessage(null)
       setList(res.users)
       for (const u of res.users) {
-        const r = await run(showGrants(u))
+        let s: Summary
+        try {
+          const r = await run(showGrants(u))
+          const first = r.results[0]
+          s =
+            first?.kind === 'rows'
+              ? { text: summarize(parseGrants(first.rows.map((row) => String(row[0]))).grants) }
+              : { text: '—', title: failureText(r) ?? undefined }
+        } catch (e) {
+          s = { text: '—', title: e instanceof Error ? e.message : String(e) }
+        }
         if (cancelled) return
-        const first = r.results[0]
-        const s: Summary =
-          first?.kind === 'rows'
-            ? { text: summarize(parseGrants(first.rows.map((row) => String(row[0]))).grants) }
-            : { text: '—', title: failureText(r) ?? undefined }
         setSummaries((cur) => ({ ...cur, [key(u)]: s }))
       }
-    })().catch(() => {})
+    })().catch((e: unknown) => {
+      if (!cancelled) setMessage(e instanceof Error ? e.message : String(e))
+    })
     return () => {
       cancelled = true
     }
