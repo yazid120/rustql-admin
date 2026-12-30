@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { maskPasswords, maskPasswordsFound, scrubSecrets } from './mask.ts'
+import { maskPasswords, maskPasswordsFound, scrubMessage, scrubSecrets } from './mask.ts'
 
 const CREATE = "CREATE USER 'a'@'%' IDENTIFIED BY"
 
@@ -81,5 +81,33 @@ describe('maskPasswordsFound', () => {
   it('scrubs every occurrence of every secret from a message', () => {
     const { secrets } = maskPasswordsFound("GRANT ALL TO a IDENTIFIED BY 'it''s'")
     expect(scrubSecrets("near 'IDENTIFIED BY 'it''s'' and it's again", secrets)).toBe("near 'IDENTIFIED BY '•••'' and ••• again")
+  })
+})
+
+describe('scrubMessage', () => {
+  const msg = (rest: string) => `You have an error in your SQL syntax near '${rest}' at line 1`
+  const scrub = (sql: string, message: string) => scrubMessage(message, maskPasswordsFound(sql))
+  it('hides the whole fragment after an unterminated comment', () => {
+    const sql = "GRANT x /* IDENTIFIED BY 'pw'"
+    const out = scrub(sql, msg("/* IDENTIFIED BY 'pw'"))
+    expect(out).not.toContain('pw')
+    expect(out).toBe(msg('•••'))
+  })
+  it('hides a secret the 80-character window cut', () => {
+    const secret = 'abcdefghijklmnopqrstuvwxyz'
+    const sql = `GRANT ${'x'.repeat(70)} IDENTIFIED BY '${secret}'`
+    const out = scrub(sql, msg(sql.slice(6).slice(0, 80)))
+    expect(out).not.toMatch(/abc|ab/)
+    expect(out).toBe(msg('•••'))
+  })
+  it('keeps the rest of the message for a one-letter secret', () => {
+    const out = scrub("GRANT ALL TO a IDENTIFIED BY 'x'", "Unexpected token next at line 1; near 'IDENTIFIED BY 'x'' at line 1")
+    expect(out).toBe("Unexpected token next at line 1; near '•••' at line 1")
+  })
+  it('falls back to scrubbing secrets without a near fragment', () => {
+    expect(scrub("SET PASSWORD = 'zebra'", 'bad zebra here')).toBe('bad ••• here')
+  })
+  it('leaves a statement without a password untouched', () => {
+    expect(scrub('SELECT * FROM nope', msg('nope'))).toBe(msg('nope'))
   })
 })

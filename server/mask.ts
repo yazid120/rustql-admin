@@ -114,8 +114,9 @@ function unescape(raw: string, q: string): string {
  * Replaces the password literal after IDENTIFIED BY or SET PASSWORD [FOR acct] = with '•••', and also
  * reports what it hid: each literal's raw text and its unescaped value.
  */
-export function maskPasswordsFound(sql: string): { sql: string; secrets: string[] } {
+export function maskPasswordsFound(sql: string): { sql: string; secrets: string[]; failClosed: boolean } {
   const secrets: string[] = []
+  let open = false
   let out = ''
   let i = 0
   while (i < sql.length) {
@@ -125,6 +126,7 @@ export function maskPasswordsFound(sql: string): { sql: string; secrets: string[
       if (comment.open) {
         // Unterminated: fail closed, hide everything after the opener.
         out += '/*•••'
+        open = true
         break
       }
       out += sql.slice(i, comment.end)
@@ -144,6 +146,7 @@ export function maskPasswordsFound(sql: string): { sql: string; secrets: string[
       } catch (e) {
         if (!(e instanceof OpenComment)) throw e
         out += sql.slice(i, e.at) + '/*•••'
+        open = true
         break
       }
       if (p >= 0) {
@@ -159,7 +162,7 @@ export function maskPasswordsFound(sql: string): { sql: string; secrets: string[
     out += c
     i++
   }
-  return { sql: out, secrets }
+  return { sql: out, secrets, failClosed: open || secrets.length > 0 }
 }
 
 export function maskPasswords(sql: string): string {
@@ -171,4 +174,16 @@ export function scrubSecrets(text: string, secrets: string[]): string {
   let out = text
   for (const s of [...new Set(secrets)].filter((x) => x !== '').sort((a, b) => b.length - a.length)) out = out.split(s).join('•••')
   return out
+}
+
+/**
+ * The engine message for a statement the masker touched. When the statement had a password literal or an
+ * unterminated comment, the whole `near '...' at line N` fragment is replaced (the engine's 80-character
+ * window can cut a secret); with no such fragment, the found secrets are scrubbed instead.
+ */
+export function scrubMessage(message: string, found: { secrets: string[]; failClosed: boolean }): string {
+  if (!found.failClosed) return message
+  const m = /near '[\s\S]*'( at line \d+)/.exec(message)
+  if (m) return message.slice(0, m.index) + "near '•••'" + m[1] + message.slice(m.index + m[0].length)
+  return scrubSecrets(message, found.secrets)
 }
