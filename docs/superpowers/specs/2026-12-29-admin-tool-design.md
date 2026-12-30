@@ -40,7 +40,7 @@ Anti-goals (would make it a failure even if it works):
 
 - Separate repo `rustql-admin`; never modifies `RustQL` or `rustql-site`.
 - TypeScript throughout. Frontend: Vite + React + TypeScript, the same stack as `rustql-site`. Backend: Node (24, already installed) + TypeScript.
-- Small dependency set: `mysql2` for the backend. No UI, CSS or chart libraries; hand-written CSS in the site's clean light look (white background, dark text, rust-orange `#b7410e` accent).
+- Small dependency set: `mysql2` for the backend. No UI or chart libraries; styled with Tailwind CSS at build time (since 2026-12-30, see `2026-12-30-tailwind-restyle-design.md`) in the site's clean light look (white background, dark text, rust-orange `#b7410e` accent).
 - Talks to RustQL only over its MySQL protocol, as plain text queries through `mysql2`'s `query()`, with values escaped by the tool itself (see §7). Never `execute()`, because RustQL has no server-side prepared statements (`COM_STMT_*`).
 - Backend listens on `127.0.0.1` only.
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. No credentials in the repo.
