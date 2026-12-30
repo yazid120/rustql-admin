@@ -9,7 +9,9 @@ import type { Column } from '../sql/schema.ts'
 import { pkLiterals } from '../sql/values.ts'
 import { useSession } from '../session.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { CellView, TableFrame, Td, Th } from './DataTable.tsx'
 import { ROW_GONE, RowForm } from './RowForm.tsx'
+import { Button, Message } from './ui.tsx'
 
 export const PAGE_SIZE = 50
 
@@ -20,11 +22,7 @@ function pageNumbers(page: number, last: number): number[] {
   return [...set].filter((n) => n >= 0 && n <= last).sort((a, b) => a - b)
 }
 
-function CellView({ value }: { value: Cell }) {
-  if (value === null) return <span className="null">NULL</span>
-  const text = String(value)
-  return <span className="cell" title={text}>{text}</span>
-}
+const isNumeric = (c: Column | undefined) => c?.kind === 'int' || c?.kind === 'double'
 
 export function BrowseTab(p: { table: string }) {
   const { run, schemaVersion } = useSession()
@@ -100,7 +98,7 @@ export function BrowseTab(p: { table: string }) {
     }
   }, [run, load, p.table, schemaVersion])
 
-  if (!columns) return <p className="muted">{message ?? 'Loading...'}</p>
+  if (!columns) return <Message tone="note">{message ?? 'Loading...'}</Message>
 
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)
   const from = page * PAGE_SIZE + 1
@@ -144,12 +142,12 @@ export function BrowseTab(p: { table: string }) {
   }
 
   return (
-    <div className="browse">
-      <div className="browse-bar">
-        <button type="button" onClick={() => setForm({ mode: 'insert' })}>Insert row</button>
-        {!editable && <span className="muted">Rows can be edited or deleted only in tables with a primary key.</span>}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="primary" onClick={() => setForm({ mode: 'insert' })}>Insert row</Button>
+        {!editable && <Message tone="note">Rows can be edited or deleted only in tables with a primary key.</Message>}
       </div>
-      {message && <p className="error" role="alert">{message}</p>}
+      {message && <Message tone="error" role="alert">{message}</Message>}
       {form && (
         <RowForm
           key={form.mode === 'edit' ? JSON.stringify(form.row) : 'insert'}
@@ -162,52 +160,52 @@ export function BrowseTab(p: { table: string }) {
           onCancel={() => setForm(null)}
         />
       )}
-      <div className="table-scroll">
-        <table className="grid">
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c.name}>
-                  <button type="button" className="sort" onClick={() => sortBy(c.name)}>{c.name}</button>
-                  {sort?.column === c.name && <span aria-hidden="true">{sort.dir === 'ASC' ? ' ▲' : ' ▼'}</span>}
-                </th>
-              ))}
-              {editable && <th />}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, r) => (
-              <tr key={r}>
-                {row.map((cell, c) => (
-                  <td key={c}><CellView value={cell} /></td>
-                ))}
-                {editable && (
-                  <td className="row-actions">
-                    <button type="button" onClick={() => setForm({ mode: 'edit', row })}>Edit</button>
-                    <button type="button" onClick={() => setDeleting(row)}>Delete</button>
-                  </td>
-                )}
-              </tr>
+      <TableFrame>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <Th key={c.name} numeric={isNumeric(c)}>
+                <button type="button" className="cursor-pointer rounded-sm border-0 bg-transparent p-0 font-semibold hover:text-accent focus-visible:outline-2 focus-visible:outline-accent" onClick={() => sortBy(c.name)}>{c.name}</button>
+                {sort?.column === c.name && <span aria-hidden="true">{sort.dir === 'ASC' ? ' ▲' : ' ▼'}</span>}
+              </Th>
             ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="pager">
+            {editable && <Th />}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, r) => (
+            <tr key={r}>
+              {row.map((cell, c) => (
+                <Td key={c} numeric={isNumeric(columns[c])}><CellView value={cell} /></Td>
+              ))}
+              {editable && (
+                <Td>
+                  <div className="flex justify-end gap-1.5">
+                    <Button size="sm" onClick={() => setForm({ mode: 'edit', row })}>Edit</Button>
+                    <Button size="sm" variant="danger" onClick={() => setDeleting(row)}>Delete</Button>
+                  </div>
+                </Td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </TableFrame>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
         <span>{total === 0 ? 'no rows' : `rows ${from}-${to} of ${total}`}</span>
-        <nav aria-label="Pages">
-          <button type="button" disabled={page === 0} onClick={() => goto(page - 1)}>Prev</button>
+        <nav aria-label="Pages" className="flex flex-wrap gap-1">
+          <Button size="sm" disabled={page === 0} onClick={() => goto(page - 1)}>Prev</Button>
           {pageNumbers(page, lastPage).map((n) => (
-            <button
+            <Button
               key={n}
-              type="button"
+              size="sm"
               aria-current={n === page ? 'page' : undefined}
-              className={n === page ? 'active' : undefined}
+              className={n === page ? 'border-accent! font-semibold text-accent!' : undefined}
               onClick={() => goto(n)}
             >
               {n + 1}
-            </button>
+            </Button>
           ))}
-          <button type="button" disabled={page >= lastPage} onClick={() => goto(page + 1)}>Next</button>
+          <Button size="sm" disabled={page >= lastPage} onClick={() => goto(page + 1)}>Next</Button>
         </nav>
       </div>
       {deleting && (

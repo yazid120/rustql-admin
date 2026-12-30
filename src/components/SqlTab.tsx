@@ -5,6 +5,7 @@ import { quoteIdent } from '../sql/quote.ts'
 import { useSession } from '../session.tsx'
 import type { QueryResponse } from '../../shared/api.ts'
 import { ResultView } from './ResultView.tsx'
+import { Button, Message } from './ui.tsx'
 
 export function SqlTab(p: { table?: string }) {
   const { run } = useSession()
@@ -41,27 +42,28 @@ export function SqlTab(p: { table?: string }) {
   }
 
   return (
-    <div className="sql-tab">
-      <textarea
-        className="sql-editor"
-        rows={10}
-        spellCheck={false}
-        aria-label="SQL"
-        style={{ width: '100%', fontFamily: 'var(--mono)' }}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-            e.preventDefault()
-            void submit(text)
-          }
-        }}
-      />
-      <div className="browse-bar">
-        <button type="button" className="btn-primary" disabled={busy} onClick={() => void submit(text)}>Run</button>
-        <button type="button" disabled={busy} onClick={explain}>Explain</button>
+    <div className="flex flex-col gap-4">
+      <div className="overflow-hidden rounded-lg border border-line focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
+        <textarea
+          className="block w-full resize-y rounded-none border-0 bg-white p-3 font-mono text-[13px] leading-relaxed text-ink outline-none"
+          rows={10}
+          spellCheck={false}
+          aria-label="SQL"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault()
+              void submit(text)
+            }
+          }}
+        />
+        <div className="flex gap-2 border-t border-line bg-surface px-3 py-2">
+          <Button variant="primary" disabled={busy} onClick={() => void submit(text)}>Run</Button>
+          <Button disabled={busy} onClick={explain}>Explain</Button>
+        </div>
       </div>
-      {notice && <p className="error" role="alert">{notice}</p>}
+      {notice && <Message tone="error" role="alert">{notice}</Message>}
       {response && <ResultView response={response} />}
     </div>
   )

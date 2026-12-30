@@ -65,7 +65,7 @@ describe('SqlTab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
     expect(await screen.findAllByRole('table')).toHaveLength(2)
     expect(screen.getByText('SELECT 1')).toBeTruthy()
-    expect(screen.getByText('NULL').className).toBe('null')
+    expect(screen.getByText('NULL')).toHaveAttribute('data-null')
     expect(screen.getByText('1 row affected (last insert id 7)')).toBeTruthy()
     expect(screen.getByText('3 rows affected')).toBeTruthy()
     const err = screen.getByText("ERROR 1146 (42S02): Table 'nope' doesn't exist")

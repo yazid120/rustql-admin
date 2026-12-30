@@ -85,7 +85,7 @@ describe('first load', () => {
       'SELECT COUNT(*) FROM `users`',
       FIRST_PAGE,
     ])
-    const nullCell = screen.getByText('NULL', { selector: '.null' })
+    const nullCell = screen.getByText('NULL', { selector: '[data-null]' })
     expect(nullCell).toBeInTheDocument()
     expect(screen.getAllByText('9223372036854775807').length).toBe(50)
   })
@@ -93,7 +93,7 @@ describe('first load', () => {
   it('renders the string NULL as plain text', async () => {
     setup({ total: 3, firstName: 'NULL' })
     await screen.findByText('rows 1-3 of 3')
-    expect(screen.queryByText('NULL', { selector: '.null' })).not.toBeInTheDocument()
+    expect(screen.queryByText('NULL', { selector: '[data-null]' })).not.toBeInTheDocument()
     expect(screen.getByText('NULL')).toBeInTheDocument()
   })
 })

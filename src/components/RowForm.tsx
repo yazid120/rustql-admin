@@ -6,6 +6,7 @@ import type { Column } from '../sql/schema.ts'
 import { cellToField, pkLiterals, toLiteral, ValidationError } from '../sql/values.ts'
 import type { FieldValue } from '../sql/values.ts'
 import { useSession } from '../session.tsx'
+import { Button, Message, SqlPreview, cardClass, checkLabelClass, inputClass } from './ui.tsx'
 
 export const ROW_GONE = 'This row no longer exists'
 
@@ -76,6 +77,7 @@ function Input(p: {
   const { col, id, value } = p
   const common = {
     id,
+    className: inputClass,
     disabled: value.isNull,
     value: value.text,
     placeholder: col.autoIncrement ? 'auto' : undefined,
@@ -102,6 +104,7 @@ function Input(p: {
       return (
         <input
           id={id}
+          className="size-4 justify-self-start accent-accent"
           type="checkbox"
           disabled={value.isNull}
           checked={value.text === '1'}
@@ -180,25 +183,25 @@ export function RowForm(p: {
 
   return (
     <form
-      className="row-form card"
+      className={`${cardClass} flex flex-col gap-3`}
       onSubmit={(e) => {
         e.preventDefault()
         void submit()
       }}
     >
-      <h3>{p.mode === 'insert' ? 'Insert row' : 'Edit row'}</h3>
+      <h3 className="text-base font-semibold">{p.mode === 'insert' ? 'Insert row' : 'Edit row'}</h3>
       {p.columns.map((col) => {
         const id = `field-${col.name}`
         const f = fields[col.name]!
         const original = p.mode === 'edit' ? cellToField(col, p.initial![p.columns.indexOf(col)] ?? null) : null
         const mode = textMode(col, original && !original.null ? original.text : null)
         return (
-          <div className="field" key={col.name}>
-            <label htmlFor={id}>{col.name}</label>
+          <div className="grid items-center gap-x-3 gap-y-1 sm:grid-cols-[160px_minmax(0,1fr)_auto]" key={col.name}>
+            <label htmlFor={id} className="text-sm font-medium wrap-anywhere">{col.name}</label>
             <Input col={col} id={id} value={f} mode={mode} onChange={(text) => patch(col.name, { text })} />
-            {mode === 'locked' && <span className="muted">{NOTE_CR}</span>}
+            {mode === 'locked' && <Message tone="note" className="sm:col-start-2 sm:row-start-2">{NOTE_CR}</Message>}
             {col.nullable && (
-              <label className="null-toggle">
+              <label className={`${checkLabelClass} text-muted`}>
                 <input
                   type="checkbox"
                   aria-label={`${col.name} is NULL`}
@@ -211,12 +214,12 @@ export function RowForm(p: {
           </div>
         )
       })}
-      {sql && <pre className="sql-preview">{sql}</pre>}
-      {error && <p className="error">{error}</p>}
-      {failure && <p className="error" role="alert">{failure}</p>}
-      <div className="dialog-actions">
-        <button type="button" onClick={p.onCancel}>Cancel</button>
-        <button type="submit" className="btn-primary" disabled={busy || error !== null}>Run</button>
+      {sql && <SqlPreview>{sql}</SqlPreview>}
+      {error && <Message tone="error">{error}</Message>}
+      {failure && <Message tone="error" role="alert">{failure}</Message>}
+      <div className="flex justify-end gap-2">
+        <Button onClick={p.onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={busy || error !== null}>Run</Button>
       </div>
     </form>
   )
