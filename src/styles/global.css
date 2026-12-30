@@ -1,3 +1,20 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-accent: #b7410e;
+  --color-accent-dark: #96350b;
+  --color-ink: #1f2328;
+  --color-muted: #57606a;
+  --color-line: #d0d7de;
+  --color-surface: #f6f8fa;
+  --color-danger: #b42318;
+  --color-warn: #8a5a00;
+  --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+}
+
+/* Old rules, removed once every screen uses Tailwind. Unlayered they would override utilities. */
+@layer components {
 :root {
   --bg: #ffffff;
   --text: #1f2328;
@@ -88,3 +105,4 @@ textarea { font: inherit; padding: 6px 10px; border: 1px solid var(--border); bo
 tr[aria-current='true'] { background: var(--surface); }
 .current-tag { color: var(--accent); font-size: 0.85rem; margin-left: 6px; }
 .dialog label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+}
