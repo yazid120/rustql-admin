@@ -25,6 +25,8 @@ function MainPane(p: { view: View | null; onOpen(v: View): void; onTab(tab: Tab)
   if (v.kind === 'sql') return <section><h2>SQL console</h2><SqlTab /></section>
   if (v.kind === 'databases') return <section><h2>Databases</h2><DatabasesPage onOpen={(name) => p.onOpen({ kind: 'database', name })} /></section>
   if (v.kind === 'database') return <section><h2>{v.name}</h2><DatabasePage name={v.name} /></section>
+  if (v.kind === 'users') return <section><h2>Users</h2></section>
+  if (v.kind === 'user') return <section><h2>{v.user}@{v.host}</h2></section>
   return (
     <section>
       <h2>{v.table}</h2>

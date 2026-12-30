@@ -11,8 +11,10 @@ export type View =
   | { kind: 'sql' }
   | { kind: 'databases' }
   | { kind: 'database'; name: string }
+  | { kind: 'users' }
+  | { kind: 'user'; user: string; host: string }
 
-export type EndReason = 'none' | 'expired' | 'disconnected'
+export type EndReason = 'none' | 'expired' | 'disconnected' | 'account-changed'
 
 export interface SessionValue {
   info: SessionInfo
@@ -27,6 +29,8 @@ export interface SessionValue {
   lost: boolean
   reconnect(): Promise<void>
   disconnect(): Promise<void>
+  /** Disconnects, then ends the session with the given reason. */
+  endSession(reason: EndReason): Promise<void>
 }
 
 const Ctx = createContext<SessionValue | null>(null)
@@ -102,15 +106,20 @@ export function SessionProvider(p: {
     }
   }, [api])
 
-  const disconnect = useCallback(async () => {
-    try {
-      await api.disconnect()
-    } catch {
-      // the browser session ends either way; the backend drops the idle session on its own
-    } finally {
-      onEnded.current('disconnected')
-    }
-  }, [api])
+  const endSession = useCallback(
+    async (reason: EndReason) => {
+      try {
+        await api.disconnect()
+      } catch {
+        // the browser session ends either way; the backend drops the idle session on its own
+      } finally {
+        onEnded.current(reason)
+      }
+    },
+    [api],
+  )
+
+  const disconnect = useCallback(() => endSession('disconnected'), [endSession])
 
   const switchDatabase = useCallback(
     (name: string) => run(selectDatabaseSql(name)).then((res) => res.error),
@@ -120,8 +129,8 @@ export function SessionProvider(p: {
   const { name: database, moves } = db
   const version = schemaVersion + moves
   const value = useMemo(
-    () => ({ info, inTransaction, database, switchDatabase, run, schemaVersion: version, lost, reconnect, disconnect }),
-    [info, inTransaction, database, switchDatabase, run, version, lost, reconnect, disconnect],
+    () => ({ info, inTransaction, database, switchDatabase, run, schemaVersion: version, lost, reconnect, disconnect, endSession }),
+    [info, inTransaction, database, switchDatabase, run, version, lost, reconnect, disconnect, endSession],
   )
   return <Ctx.Provider value={value}>{p.children}</Ctx.Provider>
 }

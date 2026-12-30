@@ -9,13 +9,15 @@ import type { ConnectRequest, SessionInfo } from '../shared/api.ts'
 
 const EXPIRED = 'Your session ended after 30 minutes idle; any open transaction was rolled back.'
 
+const ACCOUNT_CHANGED = 'Your account changed; log in again.'
+
 type Phase = { kind: 'loading' } | { kind: 'connect'; notice?: string } | { kind: 'ready'; info: SessionInfo }
 
 export function App({ api }: { api: Api }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
 
   const ended = useCallback((reason: EndReason) => {
-    setPhase({ kind: 'connect', notice: reason === 'expired' ? EXPIRED : undefined })
+    setPhase({ kind: 'connect', notice: reason === 'expired' ? EXPIRED : reason === 'account-changed' ? ACCOUNT_CHANGED : undefined })
   }, [])
 
   useEffect(() => {

@@ -82,7 +82,7 @@ describe('database picker', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Database' })).toHaveValue('other'))
     expect(await screen.findByText('Select a table, or create a new one.')).toBeInTheDocument()
-    expect(screen.getByText('other @ 127.0.0.1:3307')).toBeInTheDocument()
+    expect(screen.getByText('root@% · other @ 127.0.0.1:3307')).toBeInTheDocument()
   })
 
   it('picker is disabled during a transaction', async () => {
@@ -103,7 +103,7 @@ describe('database picker', () => {
 
   it('header shows no database', async () => {
     setup({ ...INFO, database: null })
-    expect(await screen.findByText('no database @ 127.0.0.1:3307')).toBeInTheDocument()
+    expect(await screen.findByText('root@% · no database @ 127.0.0.1:3307')).toBeInTheDocument()
   })
 
   it('Databases button opens the databases view', async () => {
