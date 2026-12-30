@@ -9,6 +9,11 @@ describe('isNumericColumn', () => {
     [[[null]], false],
     [[], false],
     [[[1], ['a']], false],
+    // BIGINT values, COUNT(*) included, arrive as strings
+    [[['18234'], [null], ['-7'], ['0']], true],
+    [[['007']], false],
+    [[['1.2.3']], false],
+    [[['']], false],
   ])('%j is %s', (rows, expected) => {
     expect(isNumericColumn(rows, 0)).toBe(expected)
   })
@@ -33,5 +38,12 @@ describe('Td', () => {
   it('right-aligns numbers', () => {
     render(<TableFrame><tbody><tr><Td numeric>42</Td></tr></tbody></TableFrame>)
     expect(screen.getByRole('cell', { name: '42' })).toHaveClass('text-right')
+  })
+})
+
+describe('TableFrame', () => {
+  it('keeps its sticky layers to itself, so they never cover a dialog', () => {
+    render(<TableFrame><tbody /></TableFrame>)
+    expect(screen.getByRole('table').parentElement).toHaveClass('isolate')
   })
 })

@@ -1,13 +1,16 @@
 import type { ComponentProps, ReactNode } from 'react'
 import type { Cell } from '../../shared/api.ts'
 
+// The server sends BIGINT as strings to keep every digit.
+const INTEGER = /^-?(0|[1-9]\d*)$/
+
 // oxlint-disable-next-line react/only-export-components -- small helper that belongs with the table
 export function isNumericColumn(rows: Cell[][], index: number): boolean {
   let numbers = 0
   for (const row of rows) {
     const v = row[index] ?? null
     if (v === null) continue
-    if (typeof v !== 'number') return false
+    if (typeof v !== 'number' && !INTEGER.test(v)) return false
     numbers++
   }
   return numbers > 0
@@ -16,7 +19,7 @@ export function isNumericColumn(rows: Cell[][], index: number): boolean {
 /** Scrolls inside its own frame, so a wide or long table never moves the page and the header can stick. */
 export function TableFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="max-h-[70vh] overflow-auto rounded-lg border border-line">
+    <div className="isolate max-h-[70vh] overflow-auto rounded-lg border border-line">
       {/* Separate borders: collapsed ones vanish from under a sticky header. */}
       <table className="w-full border-separate border-spacing-0 text-sm [&_tbody_tr:hover>td]:bg-surface [&_tbody_tr:last-child>td]:border-b-0">
         {children}
