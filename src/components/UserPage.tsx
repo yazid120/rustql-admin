@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSession } from '../session.tsx'
 import type { View } from '../session.tsx'
 import { parseGrants, showGrants } from '../sql/users.ts'
@@ -11,12 +11,7 @@ type Dialog = 'rename' | 'password' | 'drop'
 
 export function UserPage(p: { user: string; host: string; onOpen(v: View): void }) {
   const { run, endSession } = useSession()
-  const [account, setAccount] = useState<AccountName>({ user: p.user, host: p.host })
-  const [seen, setSeen] = useState(`${p.user}@${p.host}`)
-  if (seen !== `${p.user}@${p.host}`) {
-    setSeen(`${p.user}@${p.host}`)
-    setAccount({ user: p.user, host: p.host })
-  }
+  const account: AccountName = useMemo(() => ({ user: p.user, host: p.host }), [p.user, p.host])
   const [lines, setLines] = useState<string[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
@@ -71,10 +66,7 @@ export function UserPage(p: { user: string; host: string; onOpen(v: View): void 
       {dialog === 'rename' && (
         <RenameUserDialog
           account={account}
-          onRenamed={(to) => {
-            setAccount(to)
-            setSeen(`${to.user}@${to.host}`)
-          }}
+          onRenamed={(to) => p.onOpen({ kind: 'user', user: to.user, host: to.host })}
           onCancel={() => setDialog(null)}
           onDone={(self) => done(self)}
         />

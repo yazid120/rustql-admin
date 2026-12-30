@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../api.ts'
 import { useSession } from '../session.tsx'
-import { failureText } from '../failure.ts'
+import { failureMessage, failureText } from '../failure.ts'
 import { quoteIdent } from '../sql/quote.ts'
 import { grantChanges, privsFor } from '../sql/users.ts'
 import type { AccountName, Grant, GrantLevel, Priv } from '../sql/users.ts'
@@ -9,23 +9,27 @@ import { levelKey, stateAt } from '../sql/grantLevels.ts'
 
 type Kind = GrantLevel['kind']
 
-function useNames(sql: string | null): string[] {
+function useNames(sql: string | null): { list: string[]; error: string | null } {
   const { run } = useSession()
-  const [names, setNames] = useState<{ sql: string; list: string[] } | null>(null)
+  const [got, setGot] = useState<{ sql: string; list: string[]; error: string | null } | null>(null)
   useEffect(() => {
     if (!sql) return
     let cancelled = false
     run(sql)
       .then((res) => {
+        if (cancelled) return
         const first = res.results[0]
-        if (!cancelled && first?.kind === 'rows') setNames({ sql, list: first.rows.map((r) => String(r[0])) })
+        if (first?.kind === 'rows') setGot({ sql, list: first.rows.map((r) => String(r[0])), error: null })
+        else setGot({ sql, list: [], error: res.error ? failureMessage(res.error) : null })
       })
-      .catch(() => {})
+      .catch((e: unknown) => {
+        if (!cancelled) setGot({ sql, list: [], error: e instanceof Error ? e.message : String(e) })
+      })
     return () => {
       cancelled = true
     }
   }, [sql, run])
-  return names && names.sql === sql ? names.list : []
+  return got && got.sql === sql ? got : { list: [], error: null }
 }
 
 export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onApplied(): void }) {
@@ -35,16 +39,20 @@ export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onAppli
   const [table, setTable] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [resets, setResets] = useState(0)
 
-  const databases = useNames(kind === 'global' ? null : 'SHOW DATABASES')
-  const tables = useNames(kind === 'table' && db ? `SHOW TABLES FROM ${quoteIdent(db)}` : null)
+  const dbNames = useNames(kind === 'global' ? null : 'SHOW DATABASES')
+  const tableNames = useNames(kind === 'table' && db ? `SHOW TABLES FROM ${quoteIdent(db)}` : null)
 
+  const databases = dbNames.list
+  const tables = tableNames.list
+  const pickerError = tableNames.error ?? dbNames.error
   const level: GrantLevel | null =
     kind === 'global' ? { kind } : kind === 'database' ? (db ? { kind, db } : null) : db && table ? { kind, db, table } : null
   const before = level ? stateAt(p.grants, level) : { privs: [], grantOption: false }
 
   // Re-tick from the grants whenever the target level or the grants change.
-  const sig = levelKey(level) + '|' + JSON.stringify(p.grants)
+  const sig = levelKey(level) + '|' + JSON.stringify(p.grants) + '|' + resets
   const [seen, setSeen] = useState(sig)
   const [after, setAfter] = useState(before)
   if (seen !== sig) {
@@ -67,6 +75,7 @@ export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onAppli
     try {
       setError(failureText(await run(sql)))
       p.onApplied()
+      setResets((n) => n + 1)
     } catch (e) {
       if (!(e instanceof ApiError)) throw e
     } finally {
@@ -151,6 +160,7 @@ export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onAppli
           {sql && <pre className="sql-preview" aria-label="SQL preview">{sql}</pre>}
         </>
       )}
+      {pickerError && <p className="error" role="alert">{pickerError}</p>}
       {inTransaction && <p className="muted">This commits the open transaction first.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" disabled={!sql || busy}>Apply</button>
