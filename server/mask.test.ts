@@ -46,6 +46,21 @@ describe('maskPasswords', () => {
       const sql = "# IDENTIFIED BY 'a'\n-- IDENTIFIED BY 'b'\n/* IDENTIFIED BY 'c' */ SELECT 1"
       expect(maskPasswords(sql)).toBe(sql)
     })
+    it('masks across a block comment before the literal', () => {
+      expect(maskPasswords("IDENTIFIED BY /*x*/ 'pw'")).toBe("IDENTIFIED BY /*x*/ '•••'")
+    })
+    it('masks across a comment between the keywords', () => {
+      expect(maskPasswords("IDENTIFIED /**/ BY 'pw'")).toBe("IDENTIFIED /**/ BY '•••'")
+    })
+    it('masks across a # comment after SET PASSWORD =', () => {
+      expect(maskPasswords("SET PASSWORD = # c\n 'pw'")).toBe("SET PASSWORD = # c\n '•••'")
+    })
+    it('masks across a -- comment before the =', () => {
+      expect(maskPasswords("SET PASSWORD FOR 'a'@'%' -- c\n= 'pw'")).toBe("SET PASSWORD FOR 'a'@'%' -- c\n= '•••'")
+    })
+    it('fails closed on an unterminated comment in the gap', () => {
+      expect(maskPasswords("IDENTIFIED BY /* 'pw'")).toBe('IDENTIFIED BY /*•••')
+    })
     it('masks the rest after an unterminated block comment', () => {
       expect(maskPasswords(`SELECT 1 /* open ${CREATE} 'pw'`)).toBe('SELECT 1 /*•••')
     })
