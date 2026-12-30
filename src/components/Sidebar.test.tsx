@@ -2,12 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { SessionProvider } from '../session.tsx'
-import type { QueryResponse } from '../../shared/api.ts'
+import type { QueryResponse, SessionInfo } from '../../shared/api.ts'
 import { ApiError } from '../api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
 import { Workspace } from './Workspace.tsx'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 
 function makeQuery(start: string | null, inTransaction = false) {
   let db = start
@@ -24,7 +24,7 @@ function makeQuery(start: string | null, inTransaction = false) {
   }
 }
 
-function setup(info: { database: string | null; server: string; inTransaction: boolean } = INFO, q = makeQuery(info.database, info.inTransaction)) {
+function setup(info: SessionInfo = INFO, q = makeQuery(info.database, info.inTransaction)) {
   const api = fakeApi({ query: q })
   render(
     <SessionProvider api={api} info={info} onEnded={() => {}}>
@@ -82,7 +82,7 @@ describe('database picker', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Database' })).toHaveValue('other'))
     expect(await screen.findByText('Select a table, or create a new one.')).toBeInTheDocument()
-    expect(screen.getByText('other @ 127.0.0.1:3307')).toBeInTheDocument()
+    expect(screen.getByText('root@% · other @ 127.0.0.1:3307')).toBeInTheDocument()
   })
 
   it('picker is disabled during a transaction', async () => {
@@ -103,7 +103,7 @@ describe('database picker', () => {
 
   it('header shows no database', async () => {
     setup({ ...INFO, database: null })
-    expect(await screen.findByText('no database @ 127.0.0.1:3307')).toBeInTheDocument()
+    expect(await screen.findByText('root@% · no database @ 127.0.0.1:3307')).toBeInTheDocument()
   })
 
   it('Databases button opens the databases view', async () => {

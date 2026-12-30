@@ -4,7 +4,7 @@ import { createDatabase, dropDatabase, renameDatabase } from '../sql/build.ts'
 import { createdLocal, formatBytes, parseDatabaseStatus, validDatabaseName } from '../sql/databases.ts'
 import type { DatabaseStatus } from '../sql/databases.ts'
 import { useSession } from '../session.tsx'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 
 const NAME_PROBLEM = 'Use 1-64 letters, digits, _ or $.'
@@ -108,11 +108,13 @@ export function DatabasesPage(p: { onOpen(name: string): void }) {
           <tbody>
             {list?.map((d) => {
               const current = d.name === database
+              const system = d.name.toLowerCase() === 'mysql'
               return (
                 <tr key={d.name} aria-current={current ? 'true' : undefined}>
                   <td>
                     <button type="button" className="link-button" onClick={() => p.onOpen(d.name)}>{d.name}</button>
                     {current && <span className="current-tag">current</span>}
+                    {system && <span className="current-tag">system</span>}
                   </td>
                   <td>{d.tables}</td>
                   <td><span title={`${d.totalLength} bytes`}>{formatBytes(d.totalLength)}</span></td>
@@ -125,16 +127,20 @@ export function DatabasesPage(p: { onOpen(name: string): void }) {
                             setMessage(f ? `ERROR ${f.code} (${f.sqlState}): ${f.message}` : null),
                           ).catch((e: unknown) => setMessage(e instanceof Error ? e.message : 'Could not switch database'))
                         }>Use</button>
-                      <button type="button" onClick={() => setRenaming(renaming === d.name ? null : d.name)}>Rename</button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDropError(null)
-                          setDropping(d.name)
-                        }}
-                      >
-                        Drop
-                      </button>
+                      {!system && (
+                        <>
+                          <button type="button" onClick={() => setRenaming(renaming === d.name ? null : d.name)}>Rename</button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDropError(null)
+                              setDropping(d.name)
+                            }}
+                          >
+                            Drop
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -150,6 +156,7 @@ export function DatabasesPage(p: { onOpen(name: string): void }) {
       {renaming !== null && (
         <>
           <h3>Rename {renaming}</h3>
+          <p className="muted">Privileges granted on {renaming} stay with the old name.</p>
           <NameForm
             key={renaming}
             label="New name"

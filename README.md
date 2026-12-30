@@ -45,18 +45,27 @@ Set `PORT` to change the backend port. Fill in host, port, user and password on 
 
 Needs RustQL milestone 8 or newer: start the server with `--datadir <folder>` (a folder of databases) or with a `.db` file (one starting database).
 
-- The sidebar picker switches the current database; the header shows `{database} @ {server}`, or `no database @ {server}` when none is selected. Typing `USE other` in the SQL tab is followed by the picker, table list and header.
+- The sidebar picker switches the current database; the header shows `{user}@{host} · {database} @ {server}`, or `no database` in place of the database when none is selected. Typing `USE other` in the SQL tab is followed by the picker, table list and header.
 - The Databases overview lists every database with its size, creation time and tables, and creates, renames and drops them. Each database has its own page with its creation statement and a summary of its tables.
 - Names are 1 to 64 characters from `A-Z a-z 0-9 _ $`.
 - Dropping needs the database's name typed to confirm. The engine refuses to drop a database another connection is using.
 - Switching database is refused while a transaction is open (commit or roll back first); the picker and the switch button are disabled meanwhile.
+
+## Users and privileges
+
+Needs RustQL milestone 9 or newer (it creates `mysql.db` in the data folder; starting the server with `--password` resets root's password).
+
+- The Users page lists the accounts in `mysql.user` (read over a short second connection opened on the `mysql` database) and creates, renames, changes passwords and drops them. Accounts are `user@host`: the user is 1 to 32 characters, the host is `%` or `localhost`.
+- Each account has its own page showing its `SHOW GRANTS`. The grants editor works at global, database and table level and sends only the difference as `GRANT` / `REVOKE` statements, with the exact SQL previewed before it runs.
+- Passwords are masked in previews and in every SQL string the backend echoes back (after `IDENTIFIED BY` and after `SET PASSWORD ... =`); the statement actually sent carries the real one.
+- Changing or renaming the account you are logged in as logs you out (`Your account changed; log in again.`); log in again with the new name or password.
+- An account without privileges on `mysql` or without `CREATE USER` gets the engine's refusal instead of a list (error 1044 when listing users); creating a user without `CREATE USER` is refused with error 1227.
 
 ## Limits
 
 These come from the engine, not the tool:
 
 - No `ALTER TABLE`: columns cannot be changed after creation.
-- No users or privileges to manage.
 
 ## Security notes
 

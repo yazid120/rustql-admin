@@ -6,12 +6,12 @@ import type { QueryResponse } from '../../shared/api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
 import { Workspace } from './Workspace.tsx'
 
-const INFO = { database: 'shop', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'shop', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 const COLS = ['Database', 'Tables', 'Data_length', 'Log_length', 'Total_length', 'Create_time', 'Format']
 
 function makeQuery(opts: { useError?: boolean; dropError?: boolean; inTransaction?: boolean } = {}) {
   let db: string | null = 'shop'
-  let names = ['shop', 'blog']
+  let names = ['shop', 'blog', 'MySQL']
   return (sql: string): QueryResponse => {
     const o = { database: db, inTransaction: opts.inTransaction ?? false }
     if (sql === 'SHOW DATABASE STATUS') {
@@ -68,6 +68,21 @@ async function setup(q = makeQuery()) {
 const row = (name: string) => screen.getByRole('button', { name }).closest('tr')!
 
 describe('DatabasesPage', () => {
+  it('mysql row is marked system', async () => {
+    await setup()
+    const r = within(row('MySQL'))
+    expect(r.getByText('system')).toBeInTheDocument()
+    expect(r.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument()
+    expect(r.queryByRole('button', { name: 'Drop' })).not.toBeInTheDocument()
+    expect(within(row('blog')).queryByText('system')).not.toBeInTheDocument()
+  })
+
+  it('rename dialog mentions privileges', async () => {
+    await setup()
+    await userEvent.click(within(row('blog')).getByRole('button', { name: 'Rename' }))
+    expect(screen.getByText('Privileges granted on blog stay with the old name.')).toBeInTheDocument()
+  })
+
   it('lists databases with size, created and format', async () => {
     await setup()
     const shop = within(row('shop'))

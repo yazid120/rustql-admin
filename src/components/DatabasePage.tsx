@@ -5,7 +5,7 @@ import type { DatabaseStatus } from '../sql/databases.ts'
 import { parseDescribe, parseIndexes, primaryKey } from '../sql/schema.ts'
 import { quoteIdent, quoteString } from '../sql/quote.ts'
 import { useSession } from '../session.tsx'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 
 interface TableMeta {
   name: string

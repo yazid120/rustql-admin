@@ -1,5 +1,5 @@
 import type { Cell, OkResult, QueryResponse, RowsResult } from '../../shared/api.ts'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 
 // oxlint-disable-next-line react/only-export-components -- the plan exports the formatter beside the view
 export function formatOk(r: OkResult): string {

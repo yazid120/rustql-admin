@@ -8,7 +8,7 @@ import { formatOk } from './ResultView.tsx'
 import { SqlTab } from './SqlTab.tsx'
 import { Workspace } from './Workspace.tsx'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 
 function setup(query: (sql: string) => QueryResponse | Promise<QueryResponse>, table?: string) {
   const api = fakeApi({ query })

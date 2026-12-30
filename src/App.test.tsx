@@ -6,7 +6,7 @@ import { ApiError } from './api.ts'
 import type { QueryResponse } from '../shared/api.ts'
 import { fakeApi, okResult, response, rowsResult } from './test/fakeApi.ts'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 const noSession = () => Promise.reject(new ApiError('none', 'No session'))
 const inSession = () => Promise.resolve(INFO)
 
@@ -28,7 +28,7 @@ describe('connect screen', () => {
     expect(screen.getByLabelText('Password')).toHaveValue('')
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
     expect(connect).toHaveBeenCalledWith({ host: '127.0.0.1', port: 3307, user: 'root', password: '' })
-    expect(await screen.findByText('demo @ 127.0.0.1:3307')).toBeInTheDocument()
+    expect(await screen.findByText('root@% · demo @ 127.0.0.1:3307')).toBeInTheDocument()
   })
 
   it('shows a connect error', async () => {
@@ -48,7 +48,22 @@ describe('connect screen', () => {
   })
 })
 
+describe('header', () => {
+  it('header shows the account', async () => {
+    const info = { ...INFO, database: 'shop', accountUser: 'ana', accountHost: '%' }
+    render(<App api={fakeApi({ session: () => Promise.resolve(info), query: tablesQuery })} />)
+    expect(await screen.findByText('ana@% · shop @ 127.0.0.1:3307')).toBeInTheDocument()
+  })
+})
+
 describe('sidebar', () => {
+  it('users button opens the users view', async () => {
+    render(<App api={fakeApi({ session: inSession, query: tablesQuery })} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Users' }))
+    expect(screen.getByRole('heading', { name: 'Users' })).toBeInTheDocument()
+  })
+
+
   it('lists tables with counts and refreshes', async () => {
     const api = fakeApi({ session: inSession, query: tablesQuery })
     render(<App api={api} />)

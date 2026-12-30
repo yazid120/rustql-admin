@@ -70,6 +70,7 @@ export function Sidebar(p: { view: View | null; onOpen(v: View): void }) {
         {inTransaction && <span className="muted">Commit or roll back to switch database.</span>}
         {switchError && <p className="error" role="alert">{switchError}</p>}
         <button type="button" onClick={() => p.onOpen({ kind: 'databases' })}>Databases</button>
+        <button type="button" onClick={() => p.onOpen({ kind: 'users' })}>Users</button>
       </div>
       <div className="sidebar-actions">
         {database !== null && <button type="button" onClick={() => p.onOpen({ kind: 'new-table' })}>+ New table</button>}

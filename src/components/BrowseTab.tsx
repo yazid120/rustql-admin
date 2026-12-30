@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Cell, QueryResponse } from '../../shared/api.ts'
+import type { Cell } from '../../shared/api.ts'
 import { ApiError } from '../api.ts'
+import { failureText } from '../failure.ts'
 import { countAll, deleteRow, selectPage } from '../sql/build.ts'
 import type { Sort } from '../sql/build.ts'
 import { parseDescribe, parseIndexes, primaryKey } from '../sql/schema.ts'
@@ -13,11 +14,6 @@ import { ROW_GONE, RowForm } from './RowForm.tsx'
 export const PAGE_SIZE = 50
 
 type FormState = { mode: 'insert' } | { mode: 'edit'; row: Cell[] }
-
-// oxlint-disable-next-line react/only-export-components -- shared error formatter, reused by StructureTab
-export function failureText(res: QueryResponse): string | null {
-  return res.error ? `ERROR ${res.error.code} (${res.error.sqlState}): ${res.error.message}` : null
-}
 
 function pageNumbers(page: number, last: number): number[] {
   const set = new Set([0, last, page - 2, page - 1, page, page + 1, page + 2])

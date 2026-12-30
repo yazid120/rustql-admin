@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from './api.ts'
 import { SessionProvider, useSession } from './session.tsx'
 import { fakeApi, okResult, response } from './test/fakeApi.ts'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 
 function Probe(p: { sql: string }) {
   const s = useSession()
@@ -47,5 +48,34 @@ describe('schema change detection', () => {
 describe('rename detection', () => {
   it('refreshes the sidebar for RENAME', async () => {
     expect(await versionAfter('RENAME DATABASE a TO b')).toBe('version 1')
+  })
+})
+
+function UsersProbe(p: { call: 'users' | 'run' }) {
+  const s = useSession()
+  return (
+    <>
+      <button type="button" onClick={() => void (p.call === 'users' ? s.users() : s.run('SELECT 1')).catch(() => {})}>go</button>
+      <output>{s.lost ? 'lost' : 'ok'}</output>
+    </>
+  )
+}
+
+describe('users() session errors', () => {
+  it.each(['users', 'run'] as const)('%s: expired ends the session', async (call) => {
+    const err = () => Promise.reject(new ApiError('expired', 'x'))
+    const api = fakeApi({ query: err, users: err })
+    const ended = vi.fn()
+    render(<SessionProvider api={api} info={INFO} onEnded={ended}><UsersProbe call={call} /></SessionProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'go' }))
+    await vi.waitFor(() => expect(ended).toHaveBeenCalledWith('expired'))
+  })
+
+  it.each(['users', 'run'] as const)('%s: lost sets the lost flag', async (call) => {
+    const err = () => Promise.reject(new ApiError('lost', 'x'))
+    const api = fakeApi({ query: err, users: err })
+    render(<SessionProvider api={api} info={INFO} onEnded={() => {}}><UsersProbe call={call} /></SessionProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'go' }))
+    expect(await screen.findByText('lost')).toBeInTheDocument()
   })
 })

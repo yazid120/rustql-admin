@@ -6,7 +6,7 @@ import type { QueryResponse } from '../../shared/api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
 import { StructureTab } from './StructureTab.tsx'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 const BOOM = { sql: '', code: 1146, sqlState: '42S02', message: "Table 'x' doesn't exist" }
 
 function makeQuery(opts: { fail?: boolean; inTransaction?: boolean } = {}) {

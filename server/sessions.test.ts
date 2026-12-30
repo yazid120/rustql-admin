@@ -27,12 +27,13 @@ function setup(idleMs?: number) {
   let t = 1000
   const conns: ReturnType<typeof fakeConn>[] = []
   const calls: ConnectRequest[] = []
+  const accounts = [{ user: 'ana', host: '%' }, { user: 'bo', host: 'localhost' }]
   const store = new SessionStore({
     connect: async (c) => {
       calls.push(c)
       const f = fakeConn()
       conns.push(f)
-      return { conn: f.conn, database: 'db' }
+      return { conn: f.conn, database: 'db', account: accounts[Math.min(conns.length - 1, 1)] }
     },
     now: () => t,
     idleMs,
@@ -108,6 +109,14 @@ describe('SessionStore', () => {
     expect(s.lost).toBe(true)
   })
 
+  it('reconnect refreshes the account', async () => {
+    const { store } = setup()
+    const s = await store.create(creds)
+    expect(s.account).toEqual({ user: 'ana', host: '%' })
+    await store.reconnect(s)
+    expect(s.account).toEqual({ user: 'bo', host: 'localhost' })
+  })
+
   it('create rejects with the connector error and stores nothing', async () => {
     const err = new Error('nope')
     const store = new SessionStore({ connect: async () => { throw err } })
@@ -144,6 +153,7 @@ describe('SessionStore', () => {
             if (useError && q.startsWith('USE')) throw useError
           }).conn,
           database: null,
+          account: { user: 'a', host: '%' },
         }),
       })
       return { store, sql, dbName }
@@ -170,7 +180,7 @@ describe('SessionStore', () => {
       const store = new SessionStore({
         connect: async () => ({ conn: fakeConn((q) => {
           if (q.startsWith('USE')) throw new SqlError(1049, '42000', 'Unknown database')
-        }).conn, database: 'start' }),
+        }).conn, database: 'start', account: { user: 'a', host: '%' } }),
       })
       const s = await store.create(creds)
       s.database = 'shop'

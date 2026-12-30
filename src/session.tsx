@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { ApiError } from './api.ts'
 import type { Api } from './api.ts'
-import type { QueryResponse, SessionInfo, SqlFailure } from '../shared/api.ts'
+import type { QueryResponse, SessionInfo, SqlFailure, UsersResponse } from '../shared/api.ts'
 import { selectDatabaseSql } from './sql/build.ts'
 
 export type View =
@@ -11,8 +11,10 @@ export type View =
   | { kind: 'sql' }
   | { kind: 'databases' }
   | { kind: 'database'; name: string }
+  | { kind: 'users' }
+  | { kind: 'user'; user: string; host: string }
 
-export type EndReason = 'none' | 'expired' | 'disconnected'
+export type EndReason = 'none' | 'expired' | 'disconnected' | 'account-changed'
 
 export interface SessionValue {
   info: SessionInfo
@@ -23,10 +25,14 @@ export interface SessionValue {
   switchDatabase(name: string): Promise<SqlFailure | null>
   /** Runs SQL. Tracks transaction and schema changes; rethrows failures. */
   run(sql: string): Promise<QueryResponse>
+  /** Lists accounts (read-only route). */
+  users(): Promise<UsersResponse>
   schemaVersion: number
   lost: boolean
   reconnect(): Promise<void>
   disconnect(): Promise<void>
+  /** Disconnects, then ends the session with the given reason. */
+  endSession(reason: EndReason): Promise<void>
 }
 
 const Ctx = createContext<SessionValue | null>(null)
@@ -67,18 +73,22 @@ export function SessionProvider(p: {
     onEnded.current = p.onEnded
   })
 
+  // Every API call goes through here: a lost or ended session is recorded, the error rethrown.
+  const guard = useCallback(async <T,>(call: () => Promise<T>): Promise<T> => {
+    try {
+      return await call()
+    } catch (e) {
+      if (e instanceof ApiError) {
+        if (e.kind === 'lost') setLost(true)
+        else if (e.kind === 'none' || e.kind === 'expired') onEnded.current(e.kind)
+      }
+      throw e
+    }
+  }, [])
+
   const run = useCallback(
     async (sql: string) => {
-      let res: QueryResponse
-      try {
-        res = await api.query(sql)
-      } catch (e) {
-        if (e instanceof ApiError) {
-          if (e.kind === 'lost') setLost(true)
-          else if (e.kind === 'none' || e.kind === 'expired') onEnded.current(e.kind)
-        }
-        throw e
-      }
+      const res = await guard(() => api.query(sql))
       setInTransaction(res.inTransaction)
       const executed = res.results.map((r) => r.sql)
       if (res.error) executed.push(res.error.sql)
@@ -86,7 +96,7 @@ export function SessionProvider(p: {
       if (executed.some((s) => SCHEMA_CHANGE.test(s))) setSchemaVersion((v) => v + 1)
       return res
     },
-    [api],
+    [api, guard],
   )
 
   const reconnect = useCallback(async () => {
@@ -102,15 +112,20 @@ export function SessionProvider(p: {
     }
   }, [api])
 
-  const disconnect = useCallback(async () => {
-    try {
-      await api.disconnect()
-    } catch {
-      // the browser session ends either way; the backend drops the idle session on its own
-    } finally {
-      onEnded.current('disconnected')
-    }
-  }, [api])
+  const endSession = useCallback(
+    async (reason: EndReason) => {
+      try {
+        await api.disconnect()
+      } catch {
+        // the browser session ends either way; the backend drops the idle session on its own
+      } finally {
+        onEnded.current(reason)
+      }
+    },
+    [api],
+  )
+
+  const disconnect = useCallback(() => endSession('disconnected'), [endSession])
 
   const switchDatabase = useCallback(
     (name: string) => run(selectDatabaseSql(name)).then((res) => res.error),
@@ -119,9 +134,10 @@ export function SessionProvider(p: {
 
   const { name: database, moves } = db
   const version = schemaVersion + moves
+  const users = useCallback(() => guard(() => api.users()), [api, guard])
   const value = useMemo(
-    () => ({ info, inTransaction, database, switchDatabase, run, schemaVersion: version, lost, reconnect, disconnect }),
-    [info, inTransaction, database, switchDatabase, run, version, lost, reconnect, disconnect],
+    () => ({ info, users, inTransaction, database, switchDatabase, run, schemaVersion: version, lost, reconnect, disconnect, endSession }),
+    [info, users, inTransaction, database, switchDatabase, run, version, lost, reconnect, disconnect, endSession],
   )
   return <Ctx.Provider value={value}>{p.children}</Ctx.Provider>
 }

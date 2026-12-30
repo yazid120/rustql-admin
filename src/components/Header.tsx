@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSession } from '../session.tsx'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 
 export function Header() {
@@ -18,7 +18,7 @@ export function Header() {
   return (
     <header className="app-header">
       <span className="logo">⬡ RustQL Admin</span>
-      <span className="muted conn">{s.database ?? 'no database'} @ {s.info.server}</span>
+      <span className="muted conn">{s.info.accountUser}@{s.info.accountHost} · {s.database ?? 'no database'} @ {s.info.server}</span>
       <span className="spacer" />
       {s.inTransaction && (
         <span className="tx">

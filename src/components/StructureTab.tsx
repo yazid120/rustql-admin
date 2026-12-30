@@ -5,7 +5,7 @@ import { quoteIdent } from '../sql/quote.ts'
 import { parseDescribe, parseIndexes } from '../sql/schema.ts'
 import type { Column, IndexInfo } from '../sql/schema.ts'
 import { useSession } from '../session.tsx'
-import { failureText } from './BrowseTab.tsx'
+import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 
 type Pending =

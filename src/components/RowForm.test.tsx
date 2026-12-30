@@ -7,7 +7,7 @@ import type { Column } from '../sql/schema.ts'
 import { fakeApi, okResult, response } from '../test/fakeApi.ts'
 import { RowForm } from './RowForm.tsx'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 const col = (name: string, kind: Column['kind'], extra: Partial<Column> = {}): Column => ({
   name, type: kind, kind, maxLength: null, nullable: true, key: '', default: null, autoIncrement: false, ...extra,
 })

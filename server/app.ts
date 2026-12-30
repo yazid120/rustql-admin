@@ -7,8 +7,11 @@ import type {
   ConnectRequest,
   QueryResponse,
   SessionInfo,
+  SqlFailure,
+  UsersResponse,
 } from '../shared/api.ts'
 import { ConnectError, LostConnection, probeDatabase, SqlError } from './db.ts'
+import { maskPasswords, maskPasswordsFound, scrubMessage } from './mask.ts'
 import { checkRequest, isApiPath } from './guard.ts'
 import { runBatch } from './run.ts'
 import type { Session, SessionStore } from './sessions.ts'
@@ -104,7 +107,14 @@ function cookieId(req: IncomingMessage): string | undefined {
 
 // Built field by field: a Session holds the password and must never be serialized.
 function info(s: Session): SessionInfo {
-  return { database: s.database, server: s.server, inTransaction: s.conn.inTransaction() }
+  return {
+    database: s.database,
+    server: s.server,
+    inTransaction: s.conn.inTransaction(),
+    user: s.creds.user,
+    accountUser: s.account.user,
+    accountHost: s.account.host,
+  }
 }
 
 function parseConnect(body: Record<string, unknown>): ConnectRequest | null {
@@ -199,6 +209,37 @@ export function createApp(opts: {
         res.end()
       },
     },
+    '/api/users': {
+      method: 'GET',
+      async handle(req, res) {
+        const s = sessionOr401(req, res)
+        if (!s) return
+        const refusal = (e: SqlError, sql: string): UsersResponse => {
+          const error: SqlFailure = { sql, code: e.code, sqlState: e.sqlState, message: e.message }
+          return { error }
+        }
+        let second
+        try {
+          second = await store.connectTo(s.creds, 'mysql')
+        } catch (e) {
+          if (e instanceof SqlError) return send(res, 200, refusal(e, ''))
+          return fail(res, 400, 'connect', connectMessage(e))
+        }
+        const sql = 'SELECT User, Host FROM user ORDER BY User, Host'
+        try {
+          const r = await second.conn.query(sql)
+          const rows = r.kind === 'rows' ? r.rows : []
+          const out: UsersResponse = { users: rows.map((row) => ({ user: String(row[0]), host: String(row[1]) })) }
+          send(res, 200, out)
+        } catch (e) {
+          if (e instanceof SqlError) return send(res, 200, refusal(e, sql))
+          if (e instanceof LostConnection) return fail(res, 503, 'lost', LOST_MESSAGE)
+          throw e
+        } finally {
+          await second.conn.close().catch(() => {})
+        }
+      },
+    },
     '/api/query': {
       method: 'POST',
       async handle(req, res) {
@@ -212,7 +253,14 @@ export function createApp(opts: {
           const { results, error } = await runBatch(s.conn, body.sql)
           const probe = await probeDatabase(s.conn)
           s.database = probe.database
-          const out: QueryResponse = { results, error, inTransaction: probe.inTransaction, database: s.database }
+          const masked = results.map((r) => ({ ...r, sql: maskPasswords(r.sql) }))
+          let maskedError = null
+          if (error !== null) {
+            // The engine's message can quote the statement, so hide the password there too.
+            const found = maskPasswordsFound(error.sql)
+            maskedError = { ...error, sql: found.sql, message: scrubMessage(error.message, found) }
+          }
+          const out: QueryResponse = { results: masked, error: maskedError, inTransaction: probe.inTransaction, database: s.database }
           send(res, 200, out)
         } catch (e) {
           if (e instanceof LostConnection) {
