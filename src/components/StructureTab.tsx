@@ -183,7 +183,7 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
             </span>
           ))}
         </span>
-        <label className={checkLabelClass}>
+        <label className={`${checkLabelClass} py-1.5`}>
           <input type="checkbox" checked={unique} onChange={(e) => setUnique(e.target.checked)} />
           Unique
         </label>

@@ -31,6 +31,7 @@ export function Header() {
       {txError && <Message tone="error" role="alert">{txError}</Message>}
       <Button
         size="sm"
+        className="ml-auto"
         onClick={() => (s.inTransaction ? setConfirming(true) : void s.disconnect())}
       >
         Disconnect

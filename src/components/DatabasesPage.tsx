@@ -122,7 +122,7 @@ export function DatabasesPage(p: { onOpen(name: string): void }) {
                 <Td>{createdLocal(d.created)}</Td>
                 <Td>{d.format}</Td>
                 <Td>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex gap-1.5">
                     <Button size="sm" disabled={current || inTransaction} onClick={() =>
                         void switchDatabase(d.name).then((f) =>
                           setMessage(f ? `ERROR ${f.code} (${f.sqlState}): ${f.message}` : null),

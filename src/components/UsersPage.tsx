@@ -98,7 +98,7 @@ export function UsersPage(p: { onOpen(v: View): void }) {
                   <Td>{u.host}</Td>
                   <Td>{s ? <span title={s.title}>{s.text}</span> : ''}</Td>
                   <Td>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex gap-1.5">
                       <Button size="sm" onClick={() => setDialog({ kind: 'rename', account: u })}>Rename</Button>
                       <Button size="sm" onClick={() => setDialog({ kind: 'password', account: u })}>Change password</Button>
                       <Button size="sm" variant="danger" onClick={() => setDialog({ kind: 'drop', account: u })}>Drop</Button>

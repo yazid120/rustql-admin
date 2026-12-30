@@ -18,7 +18,7 @@ export function TableFrame({ children }: { children: ReactNode }) {
   return (
     <div className="max-h-[70vh] overflow-auto rounded-lg border border-line">
       {/* Separate borders: collapsed ones vanish from under a sticky header. */}
-      <table className="w-full border-separate border-spacing-0 text-sm [&_tbody_tr:hover]:bg-surface [&_tbody_tr:last-child>td]:border-b-0">
+      <table className="w-full border-separate border-spacing-0 text-sm [&_tbody_tr:hover>td]:bg-surface [&_tbody_tr:last-child>td]:border-b-0">
         {children}
       </table>
     </div>

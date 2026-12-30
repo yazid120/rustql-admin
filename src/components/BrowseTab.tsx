@@ -169,7 +169,7 @@ export function BrowseTab(p: { table: string }) {
                 {sort?.column === c.name && <span aria-hidden="true">{sort.dir === 'ASC' ? ' ▲' : ' ▼'}</span>}
               </Th>
             ))}
-            {editable && <Th />}
+            {editable && <Th className="right-0 z-20" />}
           </tr>
         </thead>
         <tbody>
@@ -179,7 +179,7 @@ export function BrowseTab(p: { table: string }) {
                 <Td key={c} numeric={isNumeric(columns[c])}><CellView value={cell} /></Td>
               ))}
               {editable && (
-                <Td>
+                <Td className="sticky right-0 bg-white">
                   <div className="flex justify-end gap-1.5">
                     <Button size="sm" onClick={() => setForm({ mode: 'edit', row })}>Edit</Button>
                     <Button size="sm" variant="danger" onClick={() => setDeleting(row)}>Delete</Button>

@@ -107,11 +107,11 @@ export function NewTableForm(p: { onCreated(table: string): void }) {
             Default
             <input className={inputClass} value={r.defaultText} onChange={(e) => change(r.id, { defaultText: e.target.value })} />
           </label>
-          <label className={checkLabelClass}>
+          <label className={`${checkLabelClass} py-1.5`}>
             <input type="checkbox" checked={r.notNull} onChange={(e) => change(r.id, { notNull: e.target.checked })} />
             Not null
           </label>
-          <label className={checkLabelClass}>
+          <label className={`${checkLabelClass} py-1.5`}>
             <input
               type="checkbox"
               checked={r.autoIncrement}
@@ -119,7 +119,7 @@ export function NewTableForm(p: { onCreated(table: string): void }) {
             />
             Auto increment
           </label>
-          <label className={checkLabelClass}>
+          <label className={`${checkLabelClass} py-1.5`}>
             <input
               type="checkbox"
               checked={r.primaryKey}
@@ -127,7 +127,7 @@ export function NewTableForm(p: { onCreated(table: string): void }) {
             />
             Primary key
           </label>
-          <label className={checkLabelClass}>
+          <label className={`${checkLabelClass} py-1.5`}>
             <input type="checkbox" checked={r.unique} onChange={(e) => change(r.id, { unique: e.target.checked })} />
             Unique
           </label>
