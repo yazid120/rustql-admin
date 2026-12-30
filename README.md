@@ -45,7 +45,7 @@ Set `PORT` to change the backend port. Fill in host, port, user and password on 
 
 Needs RustQL milestone 8 or newer: start the server with `--datadir <folder>` (a folder of databases) or with a `.db` file (one starting database).
 
-- The sidebar picker switches the current database; the header shows `{database} @ {server}`, or `no database @ {server}` when none is selected. Typing `USE other` in the SQL tab is followed by the picker, table list and header.
+- The sidebar picker switches the current database; the header shows `{user}@{host} · {database} @ {server}`, or `no database` in place of the database when none is selected. Typing `USE other` in the SQL tab is followed by the picker, table list and header.
 - The Databases overview lists every database with its size, creation time and tables, and creates, renames and drops them. Each database has its own page with its creation statement and a summary of its tables.
 - Names are 1 to 64 characters from `A-Z a-z 0-9 _ $`.
 - Dropping needs the database's name typed to confirm. The engine refuses to drop a database another connection is using.

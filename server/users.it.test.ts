@@ -7,11 +7,9 @@ import type { UsersResponse } from '../shared/api.ts'
 import { connectMysql, SqlError } from './db.ts'
 import type { DbConn } from './db.ts'
 import { createApp } from './app.ts'
-import { runBatch } from './run.ts'
 import { SessionStore } from './sessions.ts'
 import { alterPassword, createUser, dropUser, grantChanges, parseGrants, renameUser, showGrants } from '../src/sql/users.ts'
 import type { AccountName, Grant } from '../src/sql/users.ts'
-import { quoteString } from '../src/sql/quote.ts'
 
 const port = Number(process.env.RUSTQL_TEST_PORT)
 const password = process.env.RUSTQL_TEST_PASSWORD ?? ''
@@ -163,46 +161,55 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('users and privileges', () => {
   })
 
   it('masked echo', async () => {
-    const secret = 'sup3r-s3cret'
+    const secret = "it's\\"
     const user = rand()
     names.add(user)
-    const root = await admin()
-    const r = await runBatch(root, createUser({ user, host: '%' }, secret))
-    expect(r.error).toBeNull()
-    expect(r.results).toHaveLength(1)
-    // runBatch echoes the raw SQL; the app route masks it before sending.
+    const acct = { user, host: '%' }
     const s = await store.create(base)
     try {
-      const res = await new Promise<{ results: { sql: string }[]; error: { sql: string } | null }>((resolve, reject) => {
-        const body = JSON.stringify({ sql: alterPassword({ user, host: '%' }, secret) })
-        const req = request(
-          {
-            host: '127.0.0.1',
-            port: appPort,
-            path: '/api/query',
-            method: 'POST',
-            headers: {
-              Host: `127.0.0.1:${appPort}`,
-              'X-RustQL-Admin': '1',
-              'Content-Type': 'application/json',
-              Cookie: `rqa_sid=${s.id}`,
+      const post = (sql: string) =>
+        new Promise<{ results: { sql: string }[]; error: { sql: string } | null }>((resolve, reject) => {
+          const req = request(
+            {
+              host: '127.0.0.1',
+              port: appPort,
+              path: '/api/query',
+              method: 'POST',
+              headers: {
+                Host: `127.0.0.1:${appPort}`,
+                'X-RustQL-Admin': '1',
+                'Content-Type': 'application/json',
+                Cookie: `rqa_sid=${s.id}`,
+              },
             },
-          },
-          (rs) => {
-            const chunks: Buffer[] = []
-            rs.on('data', (c: Buffer) => chunks.push(c))
-            rs.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))))
-          },
+            (rs) => {
+              const chunks: Buffer[] = []
+              rs.on('data', (c: Buffer) => chunks.push(c))
+              rs.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))))
+            },
+          )
+          req.on('error', reject)
+          req.end(JSON.stringify({ sql }))
+        })
+      const leaks = (r: { results: { sql: string }[]; error: { sql: string } | null }) =>
+        [...r.results.map((x) => x.sql), ...(r.error ? [r.error.sql] : [])].filter(
+          (q) => q.includes("it's") || q.includes("it\\'s") || q.includes('\\\\'),
         )
-        req.on('error', reject)
-        req.end(body)
-      })
-      expect(res.error).toBeNull()
-      expect(res.results[0].sql).not.toContain(secret)
-      expect(res.results[0].sql).toContain('•••')
-      // A failing statement is masked too.
-      const bad = await runBatch(root, `ALTER USER ${quoteString(rand())}@'%' IDENTIFIED BY ${quoteString(secret)}`)
+      const created = await post(createUser(acct, secret))
+      expect(created.error).toBeNull()
+      expect(created.results[0].sql).toContain("'•••'")
+      expect(leaks(created)).toEqual([])
+      const changed = await post(alterPassword(acct, secret))
+      expect(changed.error).toBeNull()
+      expect(leaks(changed)).toEqual([])
+      // A failing statement is masked too (1396: no such account).
+      const bad = await post(alterPassword({ user: rand(), host: '%' }, secret))
       expect(bad.error).not.toBeNull()
+      expect(bad.error?.sql).toContain("'•••'")
+      expect(leaks(bad)).toEqual([])
+      // The real password reached the engine.
+      const ok = await open({ ...base, user, password: secret })
+      expect(ok.account.user).toBe(user)
     } finally {
       await store.close(s.id)
     }
@@ -213,11 +220,11 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('users and privileges', () => {
     const root = await admin()
     const lv = { kind: 'database' as const, db: 'it' }
     for (const sql of grantChanges(a, lv, none, { privs: ['SELECT'], grantOption: false })) await root.query(sql)
-    await root.query('CREATE TABLE IF NOT EXISTS rqa_it_t2 (id INT PRIMARY KEY)')
-    const after = await open({ ...base, user: a.user, password: 'old' })
-    expect(after.database).toBe('it')
-    for (const sql of grantChanges(a, lv, { privs: ['SELECT'], grantOption: false }, none)) await root.query(sql)
     try {
+      await root.query('CREATE TABLE IF NOT EXISTS rqa_it_t2 (id INT PRIMARY KEY)')
+      const after = await open({ ...base, user: a.user, password: 'old' })
+      expect(after.database).toBe('it')
+      for (const sql of grantChanges(a, lv, { privs: ['SELECT'], grantOption: false }, none)) await root.query(sql)
       expect(await code(after.conn.query('SELECT * FROM rqa_it_t2'))).toBe(1142)
 
       for (const sql of grantChanges(a, lv, none, { privs: ['SELECT'], grantOption: false })) await root.query(sql)
