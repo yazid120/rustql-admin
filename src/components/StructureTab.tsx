@@ -202,6 +202,7 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
           sql={pending.sql}
           warning={inTransaction ? TX_WARNING : undefined}
           error={dialogError}
+          tone={pending.kind === 'add' ? 'primary' : 'danger'}
           confirmLabel={pending.kind === 'add' ? 'Create' : 'Drop'}
           onConfirm={() => void confirm()}
           onCancel={() => setPending(null)}

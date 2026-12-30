@@ -6,6 +6,7 @@ import { alterPassword, createUser, dropUser, renameUser, validUser } from '../s
 import type { AccountName, Host } from '../sql/users.ts'
 import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { Button, DialogShell, Message, SqlPreview, inputClass, labelClass } from './ui.tsx'
 
 const USER_PROBLEM = 'User must be 1-32 characters.'
 const MISMATCH = "Passwords don't match."
@@ -61,43 +62,33 @@ function FormDialog(p: {
   }
 
   return (
-    <div className="backdrop">
-      <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="account-title"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') p.onCancel()
+    <DialogShell titleId="account-title" title={p.title} onCancel={p.onCancel}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
         }}
       >
-        <h2 id="account-title">{p.title}</h2>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            void submit()
-          }}
-        >
-          <div ref={first}>{p.children}</div>
-          {inTransaction && <p className="warning">This commits the open transaction first.</p>}
-          <pre className="sql-preview" aria-label="SQL preview">{p.preview}</pre>
-          {shown && p.problem && <p className="error" role="alert">{p.problem}</p>}
-          {error && <p className="error" role="alert">{error}</p>}
-          <div className="dialog-actions">
-            <button type="button" onClick={p.onCancel}>Cancel</button>
-            <button type="submit" className="btn-primary" disabled={busy}>Run</button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div ref={first} className="flex flex-col gap-3">{p.children}</div>
+        {inTransaction && <Message tone="warning">This commits the open transaction first.</Message>}
+        <SqlPreview aria-label="SQL preview">{p.preview}</SqlPreview>
+        {shown && p.problem && <Message tone="error" role="alert">{p.problem}</Message>}
+        {error && <Message tone="error" role="alert">{error}</Message>}
+        <div className="flex justify-end gap-2">
+          <Button onClick={p.onCancel}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={busy}>Run</Button>
+        </div>
+      </form>
+    </DialogShell>
   )
 }
 
 function HostSelect(p: { value: Host; onChange(h: Host): void }) {
   return (
-    <label>
+    <label className={labelClass}>
       Host
-      <select value={p.value} onChange={(e) => p.onChange(e.target.value as Host)}>
+      <select className={inputClass} value={p.value} onChange={(e) => p.onChange(e.target.value as Host)}>
         <option value="%">%</option>
         <option value="localhost">localhost</option>
       </select>
@@ -108,13 +99,13 @@ function HostSelect(p: { value: Host; onChange(h: Host): void }) {
 function PasswordFields(p: { password: string; repeat: string; setPassword(v: string): void; setRepeat(v: string): void }) {
   return (
     <>
-      <label>
+      <label className={labelClass}>
         Password
-        <input type="password" value={p.password} onChange={(e) => p.setPassword(e.target.value)} autoComplete="new-password" />
+        <input className={inputClass} type="password" value={p.password} onChange={(e) => p.setPassword(e.target.value)} autoComplete="new-password" />
       </label>
-      <label>
+      <label className={labelClass}>
         Confirm password
-        <input type="password" value={p.repeat} onChange={(e) => p.setRepeat(e.target.value)} autoComplete="new-password" />
+        <input className={inputClass} type="password" value={p.repeat} onChange={(e) => p.setRepeat(e.target.value)} autoComplete="new-password" />
       </label>
     </>
   )
@@ -141,9 +132,9 @@ export function NewUserDialog(p: Done & { onCreated?(a: AccountName): void }) {
       }}
       onCancel={p.onCancel}
     >
-      <label>
+      <label className={labelClass}>
         User
-        <input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />
+        <input className={inputClass} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />
       </label>
       <HostSelect value={host} onChange={setHost} />
       <PasswordFields password={password} repeat={repeat} setPassword={setPassword} setRepeat={setRepeat} />
@@ -169,9 +160,9 @@ export function RenameUserDialog(p: Done & { account: AccountName; onRenamed?(to
       }}
       onCancel={p.onCancel}
     >
-      <label>
+      <label className={labelClass}>
         New user
-        <input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />
+        <input className={inputClass} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" />
       </label>
       <HostSelect value={host} onChange={setHost} />
     </FormDialog>
