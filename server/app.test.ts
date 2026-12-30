@@ -38,6 +38,10 @@ function fakeConn(): DbConn {
         if (probeOpensTx) inTx = true
         return { kind: 'rows', columns: ['DATABASE()'], rows: [[dbAnswer]] }
       }
+      if (sql.includes('GRANT ALL') && sql.includes('IDENTIFIED')) {
+        const rest = sql.slice(sql.indexOf('IDENTIFIED'))
+        throw new SqlError(1064, '42000', `You have an error in your SQL syntax near '${rest}' at line 1`)
+      }
       if (sql.includes('nope') || (sql.includes('pw') && sql.includes('BAD'))) throw new SqlError(1146, '42S02', 'no such table')
       return { kind: 'rows', columns: ['n'], rows: [[1]] }
     },
@@ -335,6 +339,15 @@ describe('api flow', () => {
     const bad = await api('/api/query', { body: { sql: "BAD ALTER USER a IDENTIFIED BY 'pw'" } })
     expect(bad.json().error.sql).toContain("'•••'")
     expect(bad.text).not.toContain("'pw'")
+  })
+
+  it('a failing statement message does not show the password either', async () => {
+    await connect()
+    const r = await api('/api/query', { body: { sql: "GRANT ALL ON *.* TO 'ana'@'%' IDENTIFIED BY 'sec''ret'" } })
+    const e = r.json().error
+    expect(e.code).toBe(1064)
+    expect(e.message).toContain('•••')
+    expect(r.text).not.toContain('sec')
   })
 
   it('404s unknown API routes', async () => {

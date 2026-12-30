@@ -59,7 +59,7 @@ Needs RustQL milestone 9 or newer (it creates `mysql.db` in the data folder; sta
 - Each account has its own page showing its `SHOW GRANTS`. The grants editor works at global, database and table level and sends only the difference as `GRANT` / `REVOKE` statements, with the exact SQL previewed before it runs.
 - Passwords are masked in previews and in every SQL string the backend echoes back (after `IDENTIFIED BY` and after `SET PASSWORD ... =`); the statement actually sent carries the real one.
 - Changing or renaming the account you are logged in as logs you out (`Your account changed; log in again.`); log in again with the new name or password.
-- An account without privileges on `mysql` or without `CREATE USER` sees the engine's refusal (error 1044 or 1227) instead of a list.
+- An account without privileges on `mysql` or without `CREATE USER` gets the engine's refusal instead of a list (error 1044 when listing users); creating a user without `CREATE USER` is refused with error 1227.
 
 ## Limits
 

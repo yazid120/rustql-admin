@@ -94,8 +94,28 @@ function passwordStart(sql: string, i: number): number {
   return isQuote(sql[p]) ? p : -1
 }
 
-/** Replaces the password literal after IDENTIFIED BY or SET PASSWORD [FOR acct] = with '•••'. */
-export function maskPasswords(sql: string): string {
+// The value a quoted literal stands for, the way RustQL's lexer unescapes it.
+function unescape(raw: string, q: string): string {
+  let v = ''
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]
+    if (c === q && raw[i + 1] === q) {
+      v += q
+      i++
+    } else if (c === '\\' && i + 1 < raw.length) {
+      i++
+      v += raw[i] === '0' ? '\0' : raw[i]
+    } else v += c
+  }
+  return v
+}
+
+/**
+ * Replaces the password literal after IDENTIFIED BY or SET PASSWORD [FOR acct] = with '•••', and also
+ * reports what it hid: each literal's raw text and its unescaped value.
+ */
+export function maskPasswordsFound(sql: string): { sql: string; secrets: string[] } {
+  const secrets: string[] = []
   let out = ''
   let i = 0
   while (i < sql.length) {
@@ -128,12 +148,27 @@ export function maskPasswords(sql: string): string {
       }
       if (p >= 0) {
         out += sql.slice(i, p) + MASK
-        i = literalEnd(sql, p)
+        const end = literalEnd(sql, p)
+        const q = sql[p]
+        const raw = sql.slice(p + 1, end > p + 1 && sql[end - 1] === q ? end - 1 : end)
+        secrets.push(raw, unescape(raw, q))
+        i = end
         continue
       }
     }
     out += c
     i++
   }
+  return { sql: out, secrets }
+}
+
+export function maskPasswords(sql: string): string {
+  return maskPasswordsFound(sql).sql
+}
+
+/** Removes every occurrence of each secret from `text`, longest first. */
+export function scrubSecrets(text: string, secrets: string[]): string {
+  let out = text
+  for (const s of [...new Set(secrets)].filter((x) => x !== '').sort((a, b) => b.length - a.length)) out = out.split(s).join('•••')
   return out
 }

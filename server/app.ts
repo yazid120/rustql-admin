@@ -11,7 +11,7 @@ import type {
   UsersResponse,
 } from '../shared/api.ts'
 import { ConnectError, LostConnection, probeDatabase, SqlError } from './db.ts'
-import { maskPasswords } from './mask.ts'
+import { maskPasswords, maskPasswordsFound, scrubSecrets } from './mask.ts'
 import { checkRequest, isApiPath } from './guard.ts'
 import { runBatch } from './run.ts'
 import type { Session, SessionStore } from './sessions.ts'
@@ -254,7 +254,12 @@ export function createApp(opts: {
           const probe = await probeDatabase(s.conn)
           s.database = probe.database
           const masked = results.map((r) => ({ ...r, sql: maskPasswords(r.sql) }))
-          const maskedError = error === null ? null : { ...error, sql: maskPasswords(error.sql) }
+          let maskedError = null
+          if (error !== null) {
+            // The engine's message can quote the statement, so hide the password there too.
+            const found = maskPasswordsFound(error.sql)
+            maskedError = { ...error, sql: found.sql, message: scrubSecrets(error.message, found.secrets) }
+          }
           const out: QueryResponse = { results: masked, error: maskedError, inTransaction: probe.inTransaction, database: s.database }
           send(res, 200, out)
         } catch (e) {

@@ -193,6 +193,18 @@ describe('UsersPage', () => {
     expect(await dialog.findByText("ERROR 1396 (HY000): Operation CREATE USER failed for 'bo'@'%'")).toBeInTheDocument()
   })
 
+  it('a plain Error from run() is shown in the dialog', async () => {
+    await setup({
+      query: (sql) => (sql.startsWith('CREATE USER') ? Promise.reject(new Error('socket exploded')) : makeQuery()(sql)) as QueryResponse,
+    })
+    await screen.findByRole('button', { name: 'ana' })
+    await userEvent.click(screen.getByRole('button', { name: 'New user' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await userEvent.type(dialog.getByLabelText('User'), 'bo')
+    await userEvent.click(dialog.getByRole('button', { name: 'Run' }))
+    expect(await dialog.findByText('socket exploded')).toBeInTheDocument()
+  })
+
   it("new user o'neil is quoted exactly", async () => {
     const { api } = await setup()
     await screen.findByRole('button', { name: 'ana' })

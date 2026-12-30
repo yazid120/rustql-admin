@@ -207,6 +207,12 @@ describe.skipIf(!process.env.RUSTQL_TEST_PORT)('users and privileges', () => {
       expect(bad.error).not.toBeNull()
       expect(bad.error?.sql).toContain("'•••'")
       expect(leaks(bad)).toEqual([])
+      // MySQL 5.x style GRANT ... IDENTIFIED BY is a syntax error here; neither the sql nor the message may show the secret.
+      const word = 'sec' + Math.random().toString(36).slice(2, 8)
+      const old = await post(`GRANT ALL ON *.* TO '${user}'@'%' IDENTIFIED BY '${word}'`)
+      expect(old.error).toMatchObject({ code: 1064 })
+      expect(JSON.stringify(old)).not.toContain(word)
+      expect((old.error as { message?: string }).message).toContain('•••')
       // The real password reached the engine.
       const ok = await open({ ...base, user, password: secret })
       expect(ok.account.user).toBe(user)

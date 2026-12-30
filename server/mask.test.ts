@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { maskPasswords } from './mask.ts'
+import { maskPasswords, maskPasswordsFound, scrubSecrets } from './mask.ts'
 
 const CREATE = "CREATE USER 'a'@'%' IDENTIFIED BY"
 
@@ -64,5 +64,22 @@ describe('maskPasswords', () => {
     it('masks the rest after an unterminated block comment', () => {
       expect(maskPasswords(`SELECT 1 /* open ${CREATE} 'pw'`)).toBe('SELECT 1 /*•••')
     })
+  })
+})
+
+describe('maskPasswordsFound', () => {
+  it('reports the raw literal and the unescaped value', () => {
+    const r = maskPasswordsFound("CREATE USER a IDENTIFIED BY 'it''s\\\\'")
+    expect(r.sql).toBe("CREATE USER a IDENTIFIED BY '•••'")
+    expect(r.secrets).toContain("it''s\\\\")
+    expect(r.secrets).toContain("it's\\")
+  })
+  it('reports SET PASSWORD literals and nothing for plain statements', () => {
+    expect(maskPasswordsFound('SET PASSWORD = "x1"').secrets).toContain('x1')
+    expect(maskPasswordsFound('SELECT 1').secrets).toEqual([])
+  })
+  it('scrubs every occurrence of every secret from a message', () => {
+    const { secrets } = maskPasswordsFound("GRANT ALL TO a IDENTIFIED BY 'it''s'")
+    expect(scrubSecrets("near 'IDENTIFIED BY 'it''s'' and it's again", secrets)).toBe("near 'IDENTIFIED BY '•••'' and ••• again")
   })
 })

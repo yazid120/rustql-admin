@@ -10,6 +10,12 @@ import { ConfirmDialog } from './ConfirmDialog.tsx'
 const USER_PROBLEM = 'User must be 1-32 characters.'
 const MISMATCH = "Passwords don't match."
 
+/** Session errors are handled by the session; anything else is returned for the dialog to show. */
+function otherError(e: unknown): string | null {
+  if (e instanceof ApiError) return null
+  return e instanceof Error ? e.message : String(e)
+}
+
 interface Done {
   onDone(changedSelf: boolean): void
   onCancel(): void
@@ -47,7 +53,8 @@ function FormDialog(p: {
       setError(err)
       if (!err) p.onSuccess()
     } catch (e) {
-      if (!(e instanceof ApiError)) throw e
+      const shown = otherError(e)
+      if (shown !== null) setError(shown)
     } finally {
       setBusy(false)
     }
@@ -205,8 +212,8 @@ export function DropUserDialog(p: Done & { account: AccountName }) {
       setError(err)
       if (!err) p.onDone(isSelf(p.account))
     } catch (e) {
-      // session errors are handled by the session; anything else is shown here
-      if (!(e instanceof ApiError)) setError(e instanceof Error ? e.message : String(e))
+      const shown = otherError(e)
+      if (shown !== null) setError(shown)
     } finally {
       setBusy(false)
     }
