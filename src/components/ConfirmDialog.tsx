@@ -5,6 +5,8 @@ export function ConfirmDialog(p: {
   sql: string
   warning?: string
   note?: string
+  /** A second warning line. */
+  extraWarning?: string
   /** When set, the confirm button stays disabled until this exact text is typed. */
   confirmText?: string
   error?: string | null
@@ -28,6 +30,7 @@ export function ConfirmDialog(p: {
       >
         <h2 id="confirm-title">{p.title}</h2>
         {p.warning && <p className="warning">{p.warning}</p>}
+        {p.extraWarning && <p className="warning">{p.extraWarning}</p>}
         {p.note && <p className="warning">{p.note}</p>}
         <pre className="sql-preview">{p.sql}</pre>
         {p.confirmText !== undefined && (

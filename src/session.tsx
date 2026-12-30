@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { ApiError } from './api.ts'
 import type { Api } from './api.ts'
-import type { QueryResponse, SessionInfo, SqlFailure } from '../shared/api.ts'
+import type { QueryResponse, SessionInfo, SqlFailure, UsersResponse } from '../shared/api.ts'
 import { selectDatabaseSql } from './sql/build.ts'
 
 export type View =
@@ -25,6 +25,8 @@ export interface SessionValue {
   switchDatabase(name: string): Promise<SqlFailure | null>
   /** Runs SQL. Tracks transaction and schema changes; rethrows failures. */
   run(sql: string): Promise<QueryResponse>
+  /** Lists accounts (read-only route). */
+  users(): Promise<UsersResponse>
   schemaVersion: number
   lost: boolean
   reconnect(): Promise<void>
@@ -128,9 +130,10 @@ export function SessionProvider(p: {
 
   const { name: database, moves } = db
   const version = schemaVersion + moves
+  const users = useCallback(() => api.users(), [api])
   const value = useMemo(
-    () => ({ info, inTransaction, database, switchDatabase, run, schemaVersion: version, lost, reconnect, disconnect, endSession }),
-    [info, inTransaction, database, switchDatabase, run, version, lost, reconnect, disconnect, endSession],
+    () => ({ info, users, inTransaction, database, switchDatabase, run, schemaVersion: version, lost, reconnect, disconnect, endSession }),
+    [info, users, inTransaction, database, switchDatabase, run, version, lost, reconnect, disconnect, endSession],
   )
   return <Ctx.Provider value={value}>{p.children}</Ctx.Provider>
 }
