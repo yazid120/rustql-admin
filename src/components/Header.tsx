@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSession } from '../session.tsx'
 import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { Button, Message } from './ui.tsx'
 
 export function Header() {
   const s = useSession()
@@ -16,24 +17,24 @@ export function Header() {
   }
 
   return (
-    <header className="app-header">
-      <span className="logo">⬡ RustQL Admin</span>
-      <span className="muted conn">{s.info.accountUser}@{s.info.accountHost} · {s.database ?? 'no database'} @ {s.info.server}</span>
-      <span className="spacer" />
+    <header className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-white px-4 py-2">
+      <span className="text-lg font-bold whitespace-nowrap text-accent">⬡ RustQL Admin</span>
+      <span className="min-w-0 text-sm wrap-anywhere text-muted">{s.info.accountUser}@{s.info.accountHost} · {s.database ?? 'no database'} @ {s.info.server}</span>
+      <span className="flex-1" />
       {s.inTransaction && (
-        <span className="tx">
-          <span className="badge">Transaction open</span>
-          <button type="button" onClick={tx('COMMIT')}>Commit</button>
-          <button type="button" onClick={tx('ROLLBACK')}>Rollback</button>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[13px] font-semibold text-warn">Transaction open</span>
+          <Button size="sm" onClick={tx('COMMIT')}>Commit</Button>
+          <Button size="sm" onClick={tx('ROLLBACK')}>Rollback</Button>
         </span>
       )}
-      {txError && <span className="error" role="alert">{txError}</span>}
-      <button
-        type="button"
+      {txError && <Message tone="error" role="alert">{txError}</Message>}
+      <Button
+        size="sm"
         onClick={() => (s.inTransaction ? setConfirming(true) : void s.disconnect())}
       >
         Disconnect
-      </button>
+      </Button>
       {confirming && (
         <ConfirmDialog
           title="Disconnect"

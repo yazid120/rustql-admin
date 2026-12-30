@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ConnectRequest } from '../../shared/api.ts'
+import { Button, Message, inputClass, labelClass } from './ui.tsx'
 
 export function ConnectScreen(p: {
   notice?: string
@@ -23,16 +24,16 @@ export function ConnectScreen(p: {
   }
 
   return (
-    <main className="connect">
-      <form className="card connect-card" onSubmit={submit}>
-        <h1 className="logo">⬡ RustQL Admin</h1>
-        {p.notice && <p className="notice" role="status">{p.notice}</p>}
-        {error && <p className="error" role="alert">{error}</p>}
-        <label>Host<input value={host} onChange={(e) => setHost(e.target.value)} /></label>
-        <label>Port<input value={port} inputMode="numeric" onChange={(e) => setPort(e.target.value)} /></label>
-        <label>User<input value={user} onChange={(e) => setUser(e.target.value)} /></label>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-        <button type="submit" className="btn-primary" disabled={busy}>Connect</button>
+    <main className="flex min-h-dvh items-start justify-center bg-surface px-4 py-10 sm:pt-24">
+      <form className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-line bg-white p-6 shadow-sm" onSubmit={submit}>
+        <h1 className="text-xl font-bold text-accent">⬡ RustQL Admin</h1>
+        {p.notice && <Message tone="note" role="status">{p.notice}</Message>}
+        {error && <Message tone="error" role="alert">{error}</Message>}
+        <label className={labelClass}>Host<input className={inputClass} value={host} onChange={(e) => setHost(e.target.value)} /></label>
+        <label className={labelClass}>Port<input className={inputClass} value={port} inputMode="numeric" onChange={(e) => setPort(e.target.value)} /></label>
+        <label className={labelClass}>User<input className={inputClass} value={user} onChange={(e) => setUser(e.target.value)} /></label>
+        <label className={labelClass}>Password<input className={inputClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <Button type="submit" variant="primary" className="w-full" disabled={busy}>Connect</Button>
       </form>
     </main>
   )

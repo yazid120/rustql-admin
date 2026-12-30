@@ -2,9 +2,11 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { SessionProvider } from '../session.tsx'
+import type { View } from '../session.tsx'
 import type { QueryResponse, SessionInfo } from '../../shared/api.ts'
 import { ApiError } from '../api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
+import { Sidebar } from './Sidebar.tsx'
 import { Workspace } from './Workspace.tsx'
 
 const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
@@ -110,5 +112,55 @@ describe('database picker', () => {
     setup()
     await userEvent.click(await screen.findByRole('button', { name: 'Databases' }))
     expect(screen.getByRole('heading', { name: 'Databases' })).toBeInTheDocument()
+  })
+})
+
+describe('navigation', () => {
+  const NAV = ['Databases', 'Users', 'SQL console']
+
+  function show(view: View | null, info: SessionInfo = INFO, q = makeQuery(info.database)) {
+    render(
+      <SessionProvider api={fakeApi({ query: q })} info={info} onEnded={() => {}}>
+        <Sidebar view={view} onOpen={() => {}} />
+      </SessionProvider>,
+    )
+  }
+  const current = () =>
+    screen.getAllByRole('button').filter((b) => b.getAttribute('aria-current') === 'page').map((b) => b.textContent)
+
+  it.each<[View, string]>([
+    [{ kind: 'databases' }, 'Databases'],
+    [{ kind: 'database', name: 'demo' }, 'Databases'],
+    [{ kind: 'users' }, 'Users'],
+    [{ kind: 'user', user: 'ana', host: '%' }, 'Users'],
+    [{ kind: 'sql' }, 'SQL console'],
+  ])('marks where %o belongs', async (view, name) => {
+    show(view)
+    await screen.findByText('users')
+    expect(current()).toEqual([name])
+  })
+
+  it('marks only the open table', async () => {
+    show({ kind: 'table', table: 'users', tab: 'browse' })
+    const table = (await screen.findByText('users')).closest('button')!
+    expect(table).toHaveAttribute('aria-current', 'page')
+    expect(current()).toHaveLength(1)
+  })
+
+  it('is all there without a database', async () => {
+    show(null, { ...INFO, database: null })
+    await screen.findByText('Choose a database')
+    for (const name of NAV) expect(screen.getByRole('button', { name })).toBeInTheDocument()
+  })
+
+  it('shortens a long table name and keeps its count', async () => {
+    const long = 'a_very_long_table_name_that_does_not_fit_in_the_sidebar'
+    show(null, INFO, (sql) =>
+      sql === 'SHOW TABLES' ? response([rowsResult(sql, ['Tables'], [[long]])]) : makeQuery('demo')(sql),
+    )
+    const name = await screen.findByText(long)
+    expect(name).toHaveClass('truncate')
+    expect(name).toHaveAttribute('title', long)
+    expect(screen.getByText('3')).toHaveClass('shrink-0')
   })
 })
