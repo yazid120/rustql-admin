@@ -59,6 +59,25 @@ export function maskPasswords(sql: string): string {
   let i = 0
   while (i < sql.length) {
     const c = sql[i]
+    const lineComment = c === '#' || (c === '-' && sql[i + 1] === '-' && (i + 2 >= sql.length || /\s/.test(sql[i + 2])))
+    if (lineComment) {
+      const nl = sql.indexOf('\n', i)
+      const end = nl < 0 ? sql.length : nl
+      out += sql.slice(i, end)
+      i = end
+      continue
+    }
+    if (c === '/' && sql[i + 1] === '*') {
+      const close = sql.indexOf('*/', i + 2)
+      if (close < 0) {
+        // Unterminated: fail closed, hide everything after the opener.
+        out += '/*•••'
+        break
+      }
+      out += sql.slice(i, close + 2)
+      i = close + 2
+      continue
+    }
     if (c === "'" || c === '"' || c === '`') {
       const end = literalEnd(sql, i)
       out += sql.slice(i, end)
