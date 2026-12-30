@@ -8,7 +8,7 @@ import type { ColumnDef } from '../sql/build.ts'
 import { fakeApi, okResult, response } from '../test/fakeApi.ts'
 import { NewTableForm } from './NewTableForm.tsx'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 const BOOM = { sql: '', code: 1050, sqlState: '42S01', message: "Table 'users' already exists" }
 
 const def = (o: Partial<ColumnDef>): ColumnDef => ({

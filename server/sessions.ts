@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { ConnectRequest } from '../shared/api.ts'
-import { SqlError, type DbConn } from './db.ts'
+import { SqlError, type Account, type Connected, type DbConn } from './db.ts'
 import { quoteIdent } from '../src/sql/quote.ts'
 
 export interface Session {
@@ -8,12 +8,13 @@ export interface Session {
   conn: DbConn
   creds: ConnectRequest
   database: string | null
+  account: Account
   server: string
   lastUsed: number
   lost: boolean
 }
 
-export type Connector = (c: ConnectRequest) => Promise<{ conn: DbConn; database: string | null }>
+export type Connector = (c: ConnectRequest, database?: string) => Promise<Connected>
 
 const MAX_TOMBSTONES = 1000
 
@@ -31,12 +32,13 @@ export class SessionStore {
   }
 
   async create(creds: ConnectRequest): Promise<Session> {
-    const { conn, database } = await this.connect(creds)
+    const { conn, database, account } = await this.connect(creds)
     const session: Session = {
       id: randomBytes(32).toString('base64url'),
       conn,
       creds,
       database,
+      account,
       server: `${creds.host}:${creds.port}`,
       lastUsed: this.now(),
       lost: false,
@@ -44,6 +46,11 @@ export class SessionStore {
     this.watch(session, conn)
     this.sessions.set(session.id, session)
     return session
+  }
+
+  // A short-lived extra connection with the session's credentials; the caller closes it.
+  connectTo(creds: ConnectRequest, database: string): Promise<Connected> {
+    return this.connect(creds, database)
   }
 
   lookup(id: string | undefined): Session | 'expired' | 'none' {
@@ -57,7 +64,7 @@ export class SessionStore {
   }
 
   async reconnect(s: Session): Promise<void> {
-    const { conn, database: landed } = await this.connect(s.creds)
+    const { conn, database: landed, account } = await this.connect(s.creds)
     // A new connection starts in the server's own choice; report that unless
     // the remembered database can be re-selected.
     let database = landed
@@ -80,6 +87,7 @@ export class SessionStore {
     const old = s.conn
     s.conn = conn
     s.database = database
+    s.account = account
     s.lost = false
     this.watch(s, conn)
     await old.close().catch(() => {})

@@ -6,7 +6,7 @@ import type { QueryResponse, StatementResult } from '../../shared/api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
 import { BrowseTab } from './BrowseTab.tsx'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 const DUP = { sql: '', code: 1062, sqlState: '23000', message: "Duplicate entry '4' for key 'PRIMARY'" }
 
 interface Db {

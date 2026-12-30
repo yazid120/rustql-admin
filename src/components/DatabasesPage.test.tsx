@@ -6,7 +6,7 @@ import type { QueryResponse } from '../../shared/api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
 import { Workspace } from './Workspace.tsx'
 
-const INFO = { database: 'shop', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'shop', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 const COLS = ['Database', 'Tables', 'Data_length', 'Log_length', 'Total_length', 'Create_time', 'Format']
 
 function makeQuery(opts: { useError?: boolean; dropError?: boolean; inTransaction?: boolean } = {}) {

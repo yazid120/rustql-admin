@@ -45,7 +45,7 @@ function makeQuery(opts: { inTransaction?: boolean; statusRows?: (string | numbe
 function setup(name: string, q = makeQuery()) {
   const api = fakeApi({ query: q })
   render(
-    <SessionProvider api={api} info={{ database: 'shop', server: 's', inTransaction: false }} onEnded={() => {}}>
+    <SessionProvider api={api} info={{ database: 'shop', server: 's', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }} onEnded={() => {}}>
       <DatabasePage name={name} />
     </SessionProvider>,
   )
@@ -75,7 +75,7 @@ describe('DatabasePage', () => {
       },
     })
     const view = render(
-      <SessionProvider api={api} info={{ database: 'shop', server: 's', inTransaction: false }} onEnded={() => {}}>
+      <SessionProvider api={api} info={{ database: 'shop', server: 's', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }} onEnded={() => {}}>
         <DatabasePage name="shop" />
       </SessionProvider>,
     )

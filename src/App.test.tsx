@@ -6,7 +6,7 @@ import { ApiError } from './api.ts'
 import type { QueryResponse } from '../shared/api.ts'
 import { fakeApi, okResult, response, rowsResult } from './test/fakeApi.ts'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 const noSession = () => Promise.reject(new ApiError('none', 'No session'))
 const inSession = () => Promise.resolve(INFO)
 

@@ -4,6 +4,7 @@ import type {
   ConnectRequest,
   QueryResponse,
   SessionInfo,
+  UsersResponse,
 } from '../shared/api.ts'
 
 export interface Api {
@@ -12,6 +13,7 @@ export interface Api {
   reconnect(): Promise<SessionInfo>
   disconnect(): Promise<void>
   query(sql: string): Promise<QueryResponse>
+  users(): Promise<UsersResponse>
 }
 
 export class ApiError extends Error {
@@ -51,5 +53,6 @@ export function httpApi(): Api {
     reconnect: () => call<SessionInfo>('reconnect', 'POST', {}),
     disconnect: () => call<void>('disconnect', 'POST', {}),
     query: (sql) => call<QueryResponse>('query', 'POST', { sql }),
+    users: () => call<UsersResponse>('users', 'GET'),
   }
 }

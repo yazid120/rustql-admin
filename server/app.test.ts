@@ -24,6 +24,9 @@ let lostCbs: Array<() => void>
 let breakQueries: boolean
 let dbAnswer: string | null
 let probeOpensTx = false
+let connectDbs: Array<string | undefined>
+let usersClosed: number
+let usersRows: string[][]
 
 function fakeConn(): DbConn {
   return {
@@ -35,7 +38,7 @@ function fakeConn(): DbConn {
         if (probeOpensTx) inTx = true
         return { kind: 'rows', columns: ['DATABASE()'], rows: [[dbAnswer]] }
       }
-      if (sql.includes('nope')) throw new SqlError(1146, '42S02', 'no such table')
+      if (sql.includes('nope') || (sql.includes('pw') && sql.includes('BAD'))) throw new SqlError(1146, '42S02', 'no such table')
       return { kind: 'rows', columns: ['n'], rows: [[1]] }
     },
     inTransaction: () => inTx,
@@ -53,9 +56,19 @@ beforeAll(async () => {
   writeFileSync(join(base, 'package.json'), SENTINEL)
 
   const store = new SessionStore({
-    connect: async () => {
+    connect: async (_c, database) => {
+      connectDbs.push(database)
       if (failConnect) throw failConnect
-      return { conn: fakeConn(), database: 'demo' }
+      if (database === 'mysql') {
+        const conn = fakeConn()
+        conn.query = async (sql: string): Promise<RawResult> => {
+          queries.push(sql)
+          return { kind: 'rows', columns: ['User', 'Host'], rows: usersRows }
+        }
+        conn.close = async () => { usersClosed++ }
+        return { conn, database: 'mysql', account: { user: 'ana', host: '%' } }
+      }
+      return { conn: fakeConn(), database: 'demo', account: { user: 'ana', host: '%' } }
     },
   })
   server = createServer()
@@ -78,6 +91,9 @@ beforeEach(() => {
   breakQueries = false
   dbAnswer = 'demo'
   probeOpensTx = false
+  connectDbs = []
+  usersClosed = 0
+  usersRows = [['ana', '%'], ['root', '%']]
 })
 
 interface Reply { status: number; headers: Record<string, string | string[] | undefined>; text: string; json: () => any }
@@ -130,7 +146,14 @@ describe('api flow', () => {
   it('connects, queries, disconnects', async () => {
     const c = await connect()
     expect(c.status).toBe(200)
-    expect(c.json()).toEqual({ database: 'demo', server: '127.0.0.1:3307', inTransaction: false })
+    expect(c.json()).toEqual({
+      database: 'demo',
+      server: '127.0.0.1:3307',
+      inTransaction: false,
+      user: 'root',
+      accountUser: 'ana',
+      accountHost: '%',
+    })
     const sc = String(c.headers['set-cookie'])
     expect(sc).toContain('HttpOnly')
     expect(sc).toContain('SameSite=Strict')
@@ -271,6 +294,49 @@ describe('api flow', () => {
     expect(r.json().error.code).toBe(1146)
   })
 
+  it('session reports the account', async () => {
+    await connect()
+    const j = (await api('/api/session')).json()
+    expect(j.user).toBe('root')
+    expect(j.accountUser).toBe('ana')
+    expect(j.accountHost).toBe('%')
+  })
+
+  it('users route lists accounts', async () => {
+    await connect()
+    connectDbs = []
+    queries = []
+    const r = await api('/api/users')
+    expect(r.status).toBe(200)
+    expect(r.json()).toEqual({ users: [{ user: 'ana', host: '%' }, { user: 'root', host: '%' }] })
+    expect(connectDbs).toEqual(['mysql'])
+    expect(queries).toEqual(['SELECT User, Host FROM user ORDER BY User, Host'])
+    expect(usersClosed).toBe(1)
+  })
+
+  it('users route returns a refusal', async () => {
+    await connect()
+    failConnect = new SqlError(1044, '42000', 'Access denied')
+    const r = await api('/api/users')
+    expect(r.status).toBe(200)
+    expect(r.json()).toEqual({ error: { sql: '', code: 1044, sqlState: '42000', message: 'Access denied' } })
+  })
+
+  it('users route needs a session', async () => {
+    cookie = ''
+    expect((await api('/api/users')).status).toBe(401)
+  })
+
+  it('query echoes masked passwords', async () => {
+    await connect()
+    const ok = await api('/api/query', { body: { sql: "ALTER USER a IDENTIFIED BY 'pw'" } })
+    expect(ok.json().results[0].sql).toContain("'•••'")
+    expect(ok.text).not.toContain('pw')
+    const bad = await api('/api/query', { body: { sql: "BAD ALTER USER a IDENTIFIED BY 'pw'" } })
+    expect(bad.json().error.sql).toContain("'•••'")
+    expect(bad.text).not.toContain("'pw'")
+  })
+
   it('404s unknown API routes', async () => {
     expect((await api('/api/nothing')).status).toBe(404)
   })
@@ -345,7 +411,7 @@ describe('static files', () => {
   )
 
   it('returns 404 for non-API paths when staticDir is null', async () => {
-    const store = new SessionStore({ connect: async () => ({ conn: fakeConn(), database: 'demo' }) })
+    const store = new SessionStore({ connect: async () => ({ conn: fakeConn(), database: 'demo', account: { user: 'ana', host: '%' } }) })
     const s = createServer(createApp({ store, allowedHosts: ['localhost:1'], staticDir: null }))
     await new Promise<void>((r) => s.listen(0, '127.0.0.1', r))
     const p = (s.address() as AddressInfo).port

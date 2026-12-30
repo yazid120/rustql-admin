@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { SessionProvider, useSession } from './session.tsx'
 import { fakeApi, okResult, response } from './test/fakeApi.ts'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 
 function Probe(p: { sql: string }) {
   const s = useSession()

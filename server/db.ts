@@ -107,12 +107,22 @@ function wrap(raw: mysql.Connection): DbConn {
   }
 }
 
-export async function connectMysql(c: ConnectRequest): Promise<{ conn: DbConn; database: string | null }> {
+export interface Account { user: string; host: string }
+export interface Connected { conn: DbConn; database: string | null; account: Account }
+
+// CURRENT_USER() is `user@host`; the user may itself contain '@', so split at the last one.
+export function splitAccount(v: string): Account {
+  const at = v.lastIndexOf('@')
+  return at < 0 ? { user: v, host: '' } : { user: v.slice(0, at), host: v.slice(at + 1) }
+}
+
+export async function connectMysql(c: ConnectRequest, database?: string): Promise<Connected> {
   const raw = mysql.createConnection({
     host: c.host,
     port: c.port,
     user: c.user,
     password: c.password,
+    ...(database === undefined ? {} : { database }),
     dateStrings: true,
     supportBigNumbers: true,
     bigNumberStrings: true,
@@ -136,7 +146,10 @@ export async function connectMysql(c: ConnectRequest): Promise<{ conn: DbConn; d
 
   const conn = wrap(raw)
   try {
-    return { conn, database: await currentDatabase(conn) }
+    const db = await currentDatabase(conn)
+    const r = await conn.query('SELECT CURRENT_USER()')
+    const v = r.kind === 'rows' ? r.rows[0]?.[0] : null
+    return { conn, database: db, account: splitAccount(typeof v === 'string' ? v : '') }
   } catch (e) {
     await conn.close()
     throw e

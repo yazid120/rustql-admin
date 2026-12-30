@@ -2,12 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { SessionProvider } from '../session.tsx'
-import type { QueryResponse } from '../../shared/api.ts'
+import type { QueryResponse, SessionInfo } from '../../shared/api.ts'
 import { ApiError } from '../api.ts'
 import { fakeApi, okResult, response, rowsResult } from '../test/fakeApi.ts'
 import { Workspace } from './Workspace.tsx'
 
-const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false }
+const INFO = { database: 'demo', server: '127.0.0.1:3307', inTransaction: false, user: 'root', accountUser: 'root', accountHost: '%' }
 
 function makeQuery(start: string | null, inTransaction = false) {
   let db = start
@@ -24,7 +24,7 @@ function makeQuery(start: string | null, inTransaction = false) {
   }
 }
 
-function setup(info: { database: string | null; server: string; inTransaction: boolean } = INFO, q = makeQuery(info.database, info.inTransaction)) {
+function setup(info: SessionInfo = INFO, q = makeQuery(info.database, info.inTransaction)) {
   const api = fakeApi({ query: q })
   render(
     <SessionProvider api={api} info={info} onEnded={() => {}}>
