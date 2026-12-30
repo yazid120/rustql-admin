@@ -144,7 +144,7 @@ export function NewUserDialog(p: Done & { onCreated?(a: AccountName): void }) {
   )
 }
 
-export function RenameUserDialog(p: Done & { account: AccountName }) {
+export function RenameUserDialog(p: Done & { account: AccountName; onRenamed?(to: AccountName): void }) {
   const { run } = useSession()
   const isSelf = useIsSelf()
   const [user, setUser] = useState(p.account.user)
@@ -156,7 +156,10 @@ export function RenameUserDialog(p: Done & { account: AccountName }) {
       preview={renameUser(p.account, to)}
       problem={validUser(user) ? null : USER_PROBLEM}
       send={async () => failureText(await run(renameUser(p.account, to)))}
-      onSuccess={() => p.onDone(isSelf(p.account))}
+      onSuccess={() => {
+        p.onRenamed?.(to)
+        p.onDone(isSelf(p.account))
+      }}
       onCancel={p.onCancel}
     >
       <label>

@@ -7,6 +7,7 @@ import { SqlTab } from './SqlTab.tsx'
 import { NewTableForm } from './NewTableForm.tsx'
 import { DatabasePage } from './DatabasePage.tsx'
 import { DatabasesPage } from './DatabasesPage.tsx'
+import { UserPage } from './UserPage.tsx'
 import { UsersPage } from './UsersPage.tsx'
 import { Header } from './Header.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -27,7 +28,7 @@ function MainPane(p: { view: View | null; onOpen(v: View): void; onTab(tab: Tab)
   if (v.kind === 'databases') return <section><h2>Databases</h2><DatabasesPage onOpen={(name) => p.onOpen({ kind: 'database', name })} /></section>
   if (v.kind === 'database') return <section><h2>{v.name}</h2><DatabasePage name={v.name} /></section>
   if (v.kind === 'users') return <section><h2>Users</h2><UsersPage onOpen={p.onOpen} /></section>
-  if (v.kind === 'user') return <section><h2>{v.user}@{v.host}</h2></section>
+  if (v.kind === 'user') return <section><UserPage key={`${v.user}@${v.host}`} user={v.user} host={v.host} onOpen={p.onOpen} /></section>
   return (
     <section>
       <h2>{v.table}</h2>
