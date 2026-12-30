@@ -5,6 +5,8 @@ import type { View } from '../session.tsx'
 import { parseGrants, showGrants, summarize } from '../sql/users.ts'
 import { DropUserDialog, NewUserDialog, PasswordDialog, RenameUserDialog } from './AccountDialogs.tsx'
 import { failureMessage, failureText } from '../failure.ts'
+import { TableFrame, Td, Th } from './DataTable.tsx'
+import { Button, Message } from './ui.tsx'
 
 interface Summary {
   text: string
@@ -70,45 +72,43 @@ export function UsersPage(p: { onOpen(v: View): void }) {
   }
 
   return (
-    <div className="users-page">
+    <div className="flex flex-col gap-3">
       <p>
-        <button type="button" onClick={() => setDialog({ kind: 'new' })}>New user</button>
+        <Button variant="primary" onClick={() => setDialog({ kind: 'new' })}>New user</Button>
       </p>
-      {message && <p className="error" role="alert">{message}</p>}
+      {message && <Message tone="error" role="alert">{message}</Message>}
       {list && (
-        <div className="table-scroll">
-          <table className="grid">
-            <thead>
-              <tr>
-                <th>User</th>
-                <th>Host</th>
-                <th>Privileges</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((u) => {
-                const s = summaries[key(u)]
-                return (
-                  <tr key={key(u)}>
-                    <td>
-                      <button type="button" className="link-button" onClick={() => p.onOpen({ kind: 'user', user: u.user, host: u.host })}>{u.user}</button>
-                    </td>
-                    <td>{u.host}</td>
-                    <td>{s ? <span title={s.title}>{s.text}</span> : ''}</td>
-                    <td>
-                      <div className="row-actions">
-                        <button type="button" onClick={() => setDialog({ kind: 'rename', account: u })}>Rename</button>
-                        <button type="button" onClick={() => setDialog({ kind: 'password', account: u })}>Change password</button>
-                        <button type="button" onClick={() => setDialog({ kind: 'drop', account: u })}>Drop</button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <TableFrame>
+          <thead>
+            <tr>
+              <Th>User</Th>
+              <Th>Host</Th>
+              <Th>Privileges</Th>
+              <Th>Actions</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((u) => {
+              const s = summaries[key(u)]
+              return (
+                <tr key={key(u)}>
+                  <Td>
+                    <Button variant="link" className="font-semibold" onClick={() => p.onOpen({ kind: 'user', user: u.user, host: u.host })}>{u.user}</Button>
+                  </Td>
+                  <Td>{u.host}</Td>
+                  <Td>{s ? <span title={s.title}>{s.text}</span> : ''}</Td>
+                  <Td>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button size="sm" onClick={() => setDialog({ kind: 'rename', account: u })}>Rename</Button>
+                      <Button size="sm" onClick={() => setDialog({ kind: 'password', account: u })}>Change password</Button>
+                      <Button size="sm" variant="danger" onClick={() => setDialog({ kind: 'drop', account: u })}>Drop</Button>
+                    </div>
+                  </Td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </TableFrame>
       )}
 
       {dialog?.kind === 'new' && (

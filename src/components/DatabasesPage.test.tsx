@@ -182,4 +182,9 @@ describe('DatabasesPage', () => {
     await userEvent.click(within(row('blog')).getByRole('button', { name: 'Use' }))
     expect(await screen.findByText("ERROR 1049 (42000): Unknown database 'blog'")).toBeInTheDocument()
   })
+
+  it('marks dropping a database as danger', async () => {
+    await setup()
+    expect(within(row('blog')).getByRole('button', { name: 'Drop' })).toHaveAttribute('data-variant', 'danger')
+  })
 })

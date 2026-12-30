@@ -5,6 +5,7 @@ import type { ColumnDef, SqlType } from '../sql/build.ts'
 import { ValidationError } from '../sql/values.ts'
 import { useSession } from '../session.tsx'
 import { failureText } from '../failure.ts'
+import { Button, Message, SqlPreview, cardClass, checkLabelClass, inputClass, labelClass } from './ui.tsx'
 
 const TYPES: SqlType[] = ['INT', 'BIGINT', 'TINYINT', 'BOOLEAN', 'DOUBLE', 'VARCHAR', 'TEXT', 'DATE', 'DATETIME']
 
@@ -66,35 +67,35 @@ export function NewTableForm(p: { onCreated(table: string): void }) {
 
   return (
     <form
-      className="new-table"
+      className="flex flex-col items-start gap-4 *:max-w-full"
       onSubmit={(e) => {
         e.preventDefault()
         void create()
       }}
     >
-      <label>
+      <label className={labelClass}>
         Table name
-        <input value={table} onChange={(e) => setTable(e.target.value)} />
+        <input className={inputClass} value={table} onChange={(e) => setTable(e.target.value)} />
       </label>
 
       {rows.map((r) => (
-        <fieldset key={r.id} className="column-row">
-          <label>
+        <fieldset key={r.id} className={`${cardClass} grid w-full items-end gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
+          <label className={labelClass}>
             Column name
-            <input value={r.name} onChange={(e) => change(r.id, { name: e.target.value })} />
+            <input className={inputClass} value={r.name} onChange={(e) => change(r.id, { name: e.target.value })} />
           </label>
-          <label>
+          <label className={labelClass}>
             Type
-            <select value={r.type} onChange={(e) => change(r.id, { type: e.target.value as SqlType })}>
+            <select className={inputClass} value={r.type} onChange={(e) => change(r.id, { type: e.target.value as SqlType })}>
               {TYPES.map((t) => (
                 <option key={t} value={t}>{t}</option>
               ))}
             </select>
           </label>
           {r.type === 'VARCHAR' && (
-            <label>
+            <label className={labelClass}>
               Length
-              <input
+              <input className={inputClass}
                 type="number"
                 min={1}
                 value={r.length}
@@ -102,15 +103,15 @@ export function NewTableForm(p: { onCreated(table: string): void }) {
               />
             </label>
           )}
-          <label>
+          <label className={labelClass}>
             Default
-            <input value={r.defaultText} onChange={(e) => change(r.id, { defaultText: e.target.value })} />
+            <input className={inputClass} value={r.defaultText} onChange={(e) => change(r.id, { defaultText: e.target.value })} />
           </label>
-          <label>
+          <label className={checkLabelClass}>
             <input type="checkbox" checked={r.notNull} onChange={(e) => change(r.id, { notNull: e.target.checked })} />
             Not null
           </label>
-          <label>
+          <label className={checkLabelClass}>
             <input
               type="checkbox"
               checked={r.autoIncrement}
@@ -118,7 +119,7 @@ export function NewTableForm(p: { onCreated(table: string): void }) {
             />
             Auto increment
           </label>
-          <label>
+          <label className={checkLabelClass}>
             <input
               type="checkbox"
               checked={r.primaryKey}
@@ -126,27 +127,27 @@ export function NewTableForm(p: { onCreated(table: string): void }) {
             />
             Primary key
           </label>
-          <label>
+          <label className={checkLabelClass}>
             <input type="checkbox" checked={r.unique} onChange={(e) => change(r.id, { unique: e.target.checked })} />
             Unique
           </label>
-          <button type="button" onClick={() => setRows((cur) => cur.filter((x) => x.id !== r.id))}>
+          <Button size="sm" variant="danger" className="justify-self-start" onClick={() => setRows((cur) => cur.filter((x) => x.id !== r.id))}>
             Remove column
-          </button>
+          </Button>
         </fieldset>
       ))}
 
-      <button type="button" onClick={() => setRows((cur) => [...cur, blankRow(nextId.current++)])}>
+      <Button onClick={() => setRows((cur) => [...cur, blankRow(nextId.current++)])}>
         Add column
-      </button>
+      </Button>
 
       {built.sql !== null ? (
-        <pre className="sql-preview" aria-label="SQL preview">{built.sql}</pre>
+        <SqlPreview aria-label="SQL preview">{built.sql}</SqlPreview>
       ) : (
-        <p className="muted" role="alert">{built.problem}</p>
+        <Message tone="note" role="alert">{built.problem}</Message>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" disabled={built.sql === null}>Create</button>
+      {error && <Message tone="error" role="alert">{error}</Message>}
+      <Button type="submit" variant="primary" disabled={built.sql === null}>Create</Button>
     </form>
   )
 }

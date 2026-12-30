@@ -7,6 +7,8 @@ import type { Column, IndexInfo } from '../sql/schema.ts'
 import { useSession } from '../session.tsx'
 import { failureText } from '../failure.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
+import { CellView, TableFrame, Td, Th } from './DataTable.tsx'
+import { Button, Message, cardClass, checkLabelClass, inputClass, labelClass } from './ui.tsx'
 
 type Pending =
   | { kind: 'add'; sql: string }
@@ -53,7 +55,7 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
     }
   }, [run, p.table, schemaVersion])
 
-  if (!columns) return <p className="muted">{message ?? 'Loading...'}</p>
+  if (!columns) return <Message tone="note">{message ?? 'Loading...'}</Message>
 
   const ask = (next: Pending) => {
     setDialogError(null)
@@ -93,77 +95,73 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
   const canAdd = name.trim() !== '' && picked.length > 0
 
   return (
-    <div className="structure">
-      {message && <p className="error" role="alert">{message}</p>}
-      <h3>Columns</h3>
-      <div className="table-scroll">
-        <table className="grid">
-          <thead>
-            <tr>
-              {['Field', 'Type', 'Null', 'Key', 'Default', 'Extra'].map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {columns.map((c) => (
-              <tr key={c.name}>
-                <td>{c.name}</td>
-                <td>{c.type}</td>
-                <td>{c.nullable ? 'YES' : 'NO'}</td>
-                <td>{c.key}</td>
-                <td>{c.default === null ? <span className="null">NULL</span> : String(c.default)}</td>
-                <td>{c.autoIncrement ? 'auto_increment' : ''}</td>
-              </tr>
+    <div className="flex flex-col gap-3">
+      {message && <Message tone="error" role="alert">{message}</Message>}
+      <h3 className="text-base font-semibold wrap-anywhere">Columns</h3>
+      <TableFrame>
+        <thead>
+          <tr>
+            {['Field', 'Type', 'Null', 'Key', 'Default', 'Extra'].map((h) => (
+              <Th key={h}>{h}</Th>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </tr>
+        </thead>
+        <tbody>
+          {columns.map((c) => (
+            <tr key={c.name}>
+              <Td>{c.name}</Td>
+              <Td>{c.type}</Td>
+              <Td>{c.nullable ? 'YES' : 'NO'}</Td>
+              <Td>{c.key}</Td>
+              <Td>{c.default === null ? <CellView value={null} /> : String(c.default)}</Td>
+              <Td>{c.autoIncrement ? 'auto_increment' : ''}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </TableFrame>
 
-      <h3>Indexes</h3>
-      <div className="table-scroll">
-        <table className="grid">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Columns</th>
-              <th>Uniqueness</th>
-              <th />
+      <h3 className="text-base font-semibold wrap-anywhere">Indexes</h3>
+      <TableFrame>
+        <thead>
+          <tr>
+            <Th>Name</Th>
+            <Th>Columns</Th>
+            <Th>Uniqueness</Th>
+            <Th />
+          </tr>
+        </thead>
+        <tbody>
+          {indexes.map((ix) => (
+            <tr key={ix.name}>
+              <Td>{ix.name}</Td>
+              <Td>{ix.columns.join(', ')}</Td>
+              <Td>{ix.unique ? 'unique' : 'non-unique'}</Td>
+              <Td className="text-right">
+                {ix.name !== 'PRIMARY' && (
+                  <Button size="sm" variant="danger" onClick={() => ask({ kind: 'drop-index', sql: dropIndex(p.table, ix.name) })}>
+                    Drop
+                  </Button>
+                )}
+              </Td>
             </tr>
-          </thead>
-          <tbody>
-            {indexes.map((ix) => (
-              <tr key={ix.name}>
-                <td>{ix.name}</td>
-                <td>{ix.columns.join(', ')}</td>
-                <td>{ix.unique ? 'unique' : 'non-unique'}</td>
-                <td className="row-actions">
-                  {ix.name !== 'PRIMARY' && (
-                    <button type="button" onClick={() => ask({ kind: 'drop-index', sql: dropIndex(p.table, ix.name) })}>
-                      Drop
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </TableFrame>
 
       <form
-        className="index-form"
+        className={`${cardClass} flex flex-wrap items-end gap-3 *:max-w-full`}
         onSubmit={(e) => {
           e.preventDefault()
           if (canAdd) ask({ kind: 'add', sql: createIndex(p.table, name.trim(), picked, unique) })
         }}
       >
-        <label>
+        <label className={labelClass}>
           Index name
-          <input value={name} onChange={(e) => setName(e.target.value)} />
+          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label>
+        <label className={labelClass}>
           Column
-          <select
+          <select className={inputClass}
             value=""
             onChange={(e) => {
               if (e.target.value) setPicked([...picked, e.target.value])
@@ -175,25 +173,25 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
             ))}
           </select>
         </label>
-        <span className="chips">
+        <span className="flex flex-wrap gap-1.5 self-center empty:hidden">
           {picked.map((c) => (
-            <span key={c} className="chip">
+            <span key={c} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-sm">
               {c}
-              <button type="button" aria-label={`Remove ${c}`} onClick={() => setPicked(picked.filter((x) => x !== c))}>
+              <Button variant="link" aria-label={`Remove ${c}`} onClick={() => setPicked(picked.filter((x) => x !== c))}>
                 ×
-              </button>
+              </Button>
             </span>
           ))}
         </span>
-        <label>
+        <label className={checkLabelClass}>
           <input type="checkbox" checked={unique} onChange={(e) => setUnique(e.target.checked)} />
           Unique
         </label>
-        <button type="submit" disabled={!canAdd}>Add index</button>
+        <Button type="submit" variant="primary" disabled={!canAdd}>Add index</Button>
       </form>
 
-      <div className="danger-zone">
-        <button type="button" onClick={() => ask({ kind: 'drop-table', sql: dropTable(p.table) })}>Drop table</button>
+      <div className="mt-3 rounded-lg border border-red-200 p-4">
+        <Button variant="danger" onClick={() => ask({ kind: 'drop-table', sql: dropTable(p.table) })}>Drop table</Button>
       </div>
 
       {pending && (

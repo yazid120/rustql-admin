@@ -31,6 +31,8 @@ npm start              # open http://localhost:5174
 
 Set `PORT` to change the backend port. Fill in host, port, user and password on the connect screen; the single database is selected automatically.
 
+Styles use Tailwind CSS; the theme colours are in `src/styles/global.css` and the shared pieces in `src/components/ui.tsx`.
+
 ## Features
 
 - Table list with row counts, refresh, and a SQL console entry.

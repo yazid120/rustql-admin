@@ -61,7 +61,7 @@ describe('StructureTab', () => {
       expect(screen.getByRole('columnheader', { name: h })).toBeTruthy()
     expect(screen.getByText('auto_increment')).toBeTruthy()
     expect(screen.getByText('x')).toBeTruthy()
-    expect(document.querySelectorAll('.null').length).toBe(2)
+    expect(document.querySelectorAll('[data-null]').length).toBe(2)
   })
 
   it('lists indexes with columns and uniqueness; PRIMARY has no Drop', async () => {
@@ -170,5 +170,12 @@ describe('StructureTab', () => {
     expect(await within(dlg).findByText("ERROR 1146 (42S02): Table 'x' doesn't exist")).toBeTruthy()
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(onDropped).not.toHaveBeenCalled()
+  })
+
+  it('marks dropping an index or the table as danger', async () => {
+    setup()
+    await ready()
+    for (const name of ['Drop', 'Drop table'])
+      expect(screen.getByRole('button', { name })).toHaveAttribute('data-variant', 'danger')
   })
 })

@@ -6,6 +6,7 @@ import type { AccountName, Grant } from '../sql/users.ts'
 import { failureText } from '../failure.ts'
 import { DropUserDialog, PasswordDialog, RenameUserDialog } from './AccountDialogs.tsx'
 import { GrantsEditor } from './GrantsEditor.tsx'
+import { Button, Message, SqlPreview } from './ui.tsx'
 
 type Dialog = 'rename' | 'password' | 'drop'
 
@@ -52,15 +53,15 @@ export function UserPage(p: { user: string; host: string; onOpen(v: View): void 
   }
 
   return (
-    <div className="user-page">
-      <h2>{account.user}@{account.host}</h2>
-      <p className="row-actions">
-        <button type="button" onClick={() => setDialog('rename')}>Rename</button>
-        <button type="button" onClick={() => setDialog('password')}>Change password</button>
-        <button type="button" onClick={() => setDialog('drop')}>Drop</button>
+    <div className="flex flex-col gap-4">
+      <h2 className="text-xl font-semibold wrap-anywhere">{account.user}@{account.host}</h2>
+      <p className="flex flex-wrap gap-2">
+        <Button onClick={() => setDialog('rename')}>Rename</Button>
+        <Button onClick={() => setDialog('password')}>Change password</Button>
+        <Button variant="danger" onClick={() => setDialog('drop')}>Drop</Button>
       </p>
-      {message && <p className="error" role="alert">{message}</p>}
-      <pre className="grants-lines">{lines.join('\n')}</pre>
+      {message && <Message tone="error" role="alert">{message}</Message>}
+      <SqlPreview>{lines.join('\n')}</SqlPreview>
       <GrantsEditor account={account} grants={grants} onApplied={onApplied} />
 
       {dialog === 'rename' && (

@@ -6,6 +6,8 @@ import { parseDescribe, parseIndexes, primaryKey } from '../sql/schema.ts'
 import { quoteIdent, quoteString } from '../sql/quote.ts'
 import { useSession } from '../session.tsx'
 import { failureText } from '../failure.ts'
+import { TableFrame, Td, Th } from './DataTable.tsx'
+import { Button, Message, SqlPreview, cardClass } from './ui.tsx'
 
 interface TableMeta {
   name: string
@@ -73,11 +75,11 @@ export function DatabasePage(p: { name: string }) {
   }, [run, current, schemaVersion])
 
   return (
-    <div className="database-page">
-      {message && <p className="error" role="alert">{message}</p>}
-      {create !== null && <pre>{create}</pre>}
+    <div className="flex flex-col gap-4">
+      {message && <Message tone="error" role="alert">{message}</Message>}
+      {create !== null && <SqlPreview>{create}</SqlPreview>}
       {status && (
-        <dl>
+        <dl className={`${cardClass} grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-sm sm:max-w-md [&_dt]:text-muted`}>
           <dt>Tables</dt>
           <dd>{status.tables}</dd>
           <dt>Size</dt>
@@ -90,35 +92,32 @@ export function DatabasePage(p: { name: string }) {
       )}
       {current ? (
         meta && (
-          <div className="table-scroll">
-            <table className="grid">
-              <thead>
-                <tr>
-                  <th>Table</th>
-                  <th>Rows</th>
-                  <th>Columns</th>
-                  <th>Indexes</th>
-                  <th>Primary key</th>
+          <TableFrame>
+            <thead>
+              <tr>
+                <Th>Table</Th>
+                <Th numeric>Rows</Th>
+                <Th numeric>Columns</Th>
+                <Th numeric>Indexes</Th>
+                <Th>Primary key</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {meta.map((t) => (
+                <tr key={t.name}>
+                  <Td>{t.name}</Td>
+                  <Td numeric>{t.rows}</Td>
+                  <Td numeric>{t.columns}</Td>
+                  <Td numeric>{t.indexes}</Td>
+                  <Td>{t.primary}</Td>
                 </tr>
-              </thead>
-              <tbody>
-                {meta.map((t) => (
-                  <tr key={t.name}>
-                    <td>{t.name}</td>
-                    <td>{t.rows}</td>
-                    <td>{t.columns}</td>
-                    <td>{t.indexes}</td>
-                    <td>{t.primary}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </TableFrame>
         )
       ) : (
-        <div>
-          <button
-            type="button"
+        <div className="flex flex-col items-start gap-2">
+          <Button
             disabled={inTransaction}
             onClick={() => {
               setSwitchError(null)
@@ -128,10 +127,10 @@ export function DatabasePage(p: { name: string }) {
             }}
           >
             Switch to this database
-          </button>
-          {inTransaction && <p className="muted">Commit or roll back to switch database.</p>}
+          </Button>
+          {inTransaction && <Message tone="note">Commit or roll back to switch database.</Message>}
           {switchError && (
-            <p className="error" role="alert">{switchError}</p>
+            <Message tone="error" role="alert">{switchError}</Message>
           )}
         </div>
       )}

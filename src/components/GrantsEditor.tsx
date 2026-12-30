@@ -6,6 +6,7 @@ import { quoteIdent } from '../sql/quote.ts'
 import { grantChanges, privsFor } from '../sql/users.ts'
 import type { AccountName, Grant, GrantLevel, Priv } from '../sql/users.ts'
 import { levelKey, stateAt } from '../sql/grantLevels.ts'
+import { Button, Message, SqlPreview, cardClass, checkLabelClass, inputClass, labelClass } from './ui.tsx'
 
 type Kind = GrantLevel['kind']
 
@@ -85,16 +86,16 @@ export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onAppli
 
   return (
     <form
-      className="grants-editor"
+      className={`${cardClass} flex flex-col items-start gap-4 *:max-w-full`}
       aria-label="Edit privileges"
       onSubmit={(e) => {
         e.preventDefault()
         void apply()
       }}
     >
-      <label>
+      <label className={labelClass}>
         Level
-        <select
+        <select className={inputClass}
           value={kind}
           onChange={(e) => {
             setKind(e.target.value as Kind)
@@ -107,9 +108,9 @@ export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onAppli
         </select>
       </label>
       {kind !== 'global' && (
-        <label>
+        <label className={labelClass}>
           Database
-          <select
+          <select className={inputClass}
             value={db}
             onChange={(e) => {
               setDb(e.target.value)
@@ -124,9 +125,9 @@ export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onAppli
         </label>
       )}
       {kind === 'table' && (
-        <label>
+        <label className={labelClass}>
           Table
-          <select value={table} onChange={(e) => setTable(e.target.value)}>
+          <select className={inputClass} value={table} onChange={(e) => setTable(e.target.value)}>
             <option value="">—</option>
             {tables.map((t) => (
               <option key={t} value={t}>{t}</option>
@@ -136,9 +137,9 @@ export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onAppli
       )}
       {level && (
         <>
-          <fieldset className="priv-boxes">
-            <legend>Privileges</legend>
-            <label>
+          <fieldset className="grid w-full grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2">
+            <legend className="mb-2 text-sm font-medium">Privileges</legend>
+            <label className={checkLabelClass}>
               <input
                 type="checkbox"
                 checked={allTicked}
@@ -147,23 +148,23 @@ export function GrantsEditor(p: { account: AccountName; grants: Grant[]; onAppli
               All
             </label>
             {shown.map((priv) => (
-              <label key={priv}>
+              <label className={checkLabelClass} key={priv}>
                 <input type="checkbox" checked={after.privs.includes(priv)} onChange={() => toggle(priv)} />
                 {priv}
               </label>
             ))}
-            <label>
+            <label className={checkLabelClass}>
               <input type="checkbox" checked={after.grantOption} onChange={() => setAfter((a) => ({ ...a, grantOption: !a.grantOption }))} />
               GRANT OPTION
             </label>
           </fieldset>
-          {sql && <pre className="sql-preview" aria-label="SQL preview">{sql}</pre>}
+          {sql && <SqlPreview aria-label="SQL preview">{sql}</SqlPreview>}
         </>
       )}
-      {pickerError && <p className="error" role="alert">{pickerError}</p>}
-      {inTransaction && <p className="muted">This commits the open transaction first.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" disabled={!sql || busy}>Apply</button>
+      {pickerError && <Message tone="error" role="alert">{pickerError}</Message>}
+      {inTransaction && <Message tone="note">This commits the open transaction first.</Message>}
+      {error && <Message tone="error" role="alert">{error}</Message>}
+      <Button type="submit" variant="primary" disabled={!sql || busy}>Apply</Button>
     </form>
   )
 }

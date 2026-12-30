@@ -216,4 +216,11 @@ describe('UsersPage', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Run' }))
     await waitFor(() => expect(api.sent).toContain("CREATE USER 'o''neil'@'%' IDENTIFIED BY 'x'"))
   })
+
+  it('marks New user as the main action and dropping as danger', async () => {
+    await setup()
+    await screen.findByRole('button', { name: 'ana' })
+    expect(screen.getByRole('button', { name: 'New user' })).toHaveAttribute('data-variant', 'primary')
+    expect(within(row('ana')).getByRole('button', { name: 'Drop' })).toHaveAttribute('data-variant', 'danger')
+  })
 })
