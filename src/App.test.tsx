@@ -212,3 +212,42 @@ describe('lost connection', () => {
     expect(screen.queryByText('Lost connection to RustQL')).not.toBeInTheDocument()
   })
 })
+
+describe('rename table', () => {
+  it('rename_resets_table_view: reopens on Structure under the new name, Browse is page 1', async () => {
+    const renamed = { done: false }
+    const api = fakeApi({
+      session: inSession,
+      query: (sql) => {
+        const name = renamed.done ? 'u' : 't'
+        if (sql === 'SHOW TABLES') return response([rowsResult(sql, ['Tables_in_demo'], [[name]])])
+        if (sql.startsWith('SELECT COUNT(*)')) return response([rowsResult('', ['c'], [['120']])])
+        if (sql.startsWith('SELECT * FROM')) return response([rowsResult(sql, ['id'], [['1']])])
+        if (sql.startsWith('DESCRIBE')) return response([rowsResult(sql, ['Field', 'Type', 'Null', 'Key', 'Default', 'Extra'], [['id', 'int', 'NO', 'PRI', null, '']])])
+        if (sql.startsWith('SHOW INDEX')) return response([rowsResult(sql, ['Table', 'Non_unique', 'Key_name', 'Seq_in_index', 'Column_name'], [[name, 0, 'PRIMARY', 1, 'id']])])
+        if (sql.startsWith('RENAME TABLE')) {
+          renamed.done = true
+          return response([okResult(sql, 0)])
+        }
+        return response([])
+      },
+    })
+    render(<App api={api} />)
+    await userEvent.click(await screen.findByRole('button', { name: 't 120' }))
+    await screen.findByText('rows 1-50 of 120')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(api.sent).toContain('SELECT * FROM `t` ORDER BY `id` ASC LIMIT 50 OFFSET 50'))
+    await userEvent.click(screen.getByRole('tab', { name: 'Structure' }))
+    const form = within(await screen.findByRole('form', { name: 'Rename table' }))
+    await userEvent.type(form.getByLabelText('Rename to'), 'u')
+    await userEvent.click(form.getByRole('button', { name: 'Rename' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rename' }))
+    expect(await screen.findByRole('heading', { name: 'u' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Structure' })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(screen.getByRole('tab', { name: 'Browse' }))
+    await waitFor(() => expect(api.sent).toContain('SELECT * FROM `u` ORDER BY `id` ASC LIMIT 50 OFFSET 0'))
+    expect(api.sent.filter((s) => s.includes('`u`') && s.startsWith('SELECT *')).every((s) => s.endsWith('OFFSET 0'))).toBe(true)
+    const afterRename = api.sent.slice(api.sent.indexOf('RENAME TABLE `t` TO `u`') + 1)
+    expect(afterRename.filter((s) => s.includes('`t`'))).toEqual([])
+  })
+})

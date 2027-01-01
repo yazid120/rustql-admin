@@ -22,7 +22,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 const HEADING = 'mb-3 text-xl font-semibold wrap-anywhere'
 
-function MainPane(p: { view: View | null; onOpen(v: View): void; onTab(tab: Tab): void; onDropped(): void; onCreated(table: string): void }) {
+function MainPane(p: { view: View | null; onOpen(v: View): void; onTab(tab: Tab): void; onDropped(): void; onCreated(table: string): void; onRenamed(table: string): void }) {
   const v = p.view
   if (!v) return <Message tone="note">Select a table, or create a new one.</Message>
   if (v.kind === 'new-table') return <section><h2 className={HEADING}>New table</h2><NewTableForm onCreated={p.onCreated} /></section>
@@ -52,7 +52,7 @@ function MainPane(p: { view: View | null; onOpen(v: View): void; onTab(tab: Tab)
         {v.tab === 'browse' ? (
           <BrowseTab key={v.table} table={v.table} />
         ) : v.tab === 'structure' ? (
-          <StructureTab key={v.table} table={v.table} onDropped={p.onDropped} />
+          <StructureTab key={v.table} table={v.table} onDropped={p.onDropped} onRenamed={p.onRenamed} />
         ) : (
           <SqlTab key={v.table} table={v.table} />
         )}
@@ -87,6 +87,7 @@ export function Workspace() {
             onTab={(tab) => setView((cur) => (cur?.kind === 'table' ? { ...cur, tab } : cur))}
             onDropped={() => setView({ kind: 'sql' })}
             onCreated={(table) => setView({ kind: 'table', table, tab: 'structure' })}
+            onRenamed={(table) => setView({ kind: 'table', table, tab: 'structure' })}
           />
         </main>
       </div>

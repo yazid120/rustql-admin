@@ -1,13 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import { ApiError } from '../api.ts'
-import { createTable } from '../sql/build.ts'
+import { TYPES, createTable } from '../sql/build.ts'
 import type { ColumnDef, SqlType } from '../sql/build.ts'
 import { ValidationError } from '../sql/values.ts'
 import { useSession } from '../session.tsx'
 import { failureText } from '../failure.ts'
 import { Button, Message, SqlPreview, cardClass, checkLabelClass, inputClass, labelClass } from './ui.tsx'
-
-const TYPES: SqlType[] = ['INT', 'BIGINT', 'TINYINT', 'BOOLEAN', 'DOUBLE', 'VARCHAR', 'TEXT', 'DATE', 'DATETIME']
 
 // A form row: the ColumnDef fields, with length kept as typed text and a stable id for React keys.
 interface Row extends Omit<ColumnDef, 'length'> {

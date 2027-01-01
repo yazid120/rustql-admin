@@ -45,7 +45,7 @@ export function useSession(): SessionValue {
 }
 
 // leading whitespace and comments (-- , #, /* */) may come before the keyword
-const SCHEMA_CHANGE = /^(?:\s|--[^\n]*(?:\n|$)|#[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(?:CREATE|DROP|RENAME)\b/i
+const SCHEMA_CHANGE = /^(?:\s|--[^\n]*(?:\n|$)|#[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(?:CREATE|DROP|RENAME|ALTER\s+TABLE)\b/i
 
 interface Db {
   name: string | null
