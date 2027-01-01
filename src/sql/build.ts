@@ -50,6 +50,7 @@ export function dropTable(table: string): string {
 }
 
 export type SqlType = 'INT' | 'BIGINT' | 'TINYINT' | 'BOOLEAN' | 'DOUBLE' | 'VARCHAR' | 'TEXT' | 'DATE' | 'DATETIME'
+export const TYPES: SqlType[] = ['INT', 'BIGINT', 'TINYINT', 'BOOLEAN', 'DOUBLE', 'VARCHAR', 'TEXT', 'DATE', 'DATETIME']
 export interface ColumnDef {
   name: string
   type: SqlType
