@@ -1,4 +1,5 @@
 import type { Cell, RowsResult } from '../../shared/api.ts'
+import type { ColumnDef, SqlType } from './build.ts'
 
 export type InputKind = 'int' | 'double' | 'bool' | 'varchar' | 'text' | 'date' | 'datetime'
 export interface Column {
@@ -80,4 +81,31 @@ export function parseIndexes(r: RowsResult): IndexInfo[] {
 
 export function primaryKey(indexes: IndexInfo[]): string[] {
   return indexes.find((i) => i.name === 'PRIMARY')?.columns ?? []
+}
+
+const SIMPLE_TYPES: Record<string, SqlType> = {
+  int: 'INT', bigint: 'BIGINT', tinyint: 'TINYINT', 'tinyint(1)': 'BOOLEAN', double: 'DOUBLE',
+  text: 'TEXT', date: 'DATE', datetime: 'DATETIME',
+}
+
+export function parseSqlType(type: string): { type: SqlType; length: number | null } | null {
+  const t = type.trim().toLowerCase()
+  const varchar = /^varchar\((\d+)\)$/.exec(t)
+  if (varchar) return { type: 'VARCHAR', length: Number(varchar[1]) }
+  const simple = SIMPLE_TYPES[t]
+  return simple ? { type: simple, length: null } : null
+}
+
+export function columnToDef(c: Column): ColumnDef | null {
+  const parsed = parseSqlType(c.type)
+  if (!parsed) return null
+  return {
+    name: c.name,
+    ...parsed,
+    notNull: !c.nullable,
+    defaultText: c.default === null ? '' : String(c.default),
+    autoIncrement: c.autoIncrement,
+    primaryKey: false,
+    unique: false,
+  }
 }
