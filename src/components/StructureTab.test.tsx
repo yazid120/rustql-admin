@@ -15,8 +15,8 @@ type Opts = {
   inTransaction?: boolean
   columns?: Described
   indexes?: (string | number)[][]
-  /** Rows reported as copied by any ALTER. */
-  copied?: number
+  /** Rows reported as copied by each ALTER in turn (the last value repeats), or by every ALTER when a number. */
+  copied?: number | number[]
   /** A SQL prefix to refuse with a 1406. */
   refuse?: string
 }
@@ -33,6 +33,7 @@ const INDEXES = [
 ]
 
 function makeQuery(opts: Opts = {}) {
+  let alters = 0
   return (sql: string): QueryResponse => {
     const tx = { inTransaction: opts.inTransaction ?? false }
     if (sql.startsWith('DESCRIBE'))
@@ -42,7 +43,9 @@ function makeQuery(opts: Opts = {}) {
     if (opts.fail) return response([], { error: { ...BOOM, sql }, ...tx })
     if (opts.refuse && sql.includes(opts.refuse))
       return response([], { error: { sql, code: 1406, sqlState: '22001', message: "Data too long for column 'b'" }, ...tx })
-    return response([okResult(sql, opts.copied ?? 0)], tx)
+    const seq = [opts.copied ?? 0].flat()
+    const n = seq[Math.min(alters++, seq.length - 1)]!
+    return response([okResult(sql, n)], tx)
   }
 }
 
@@ -218,7 +221,7 @@ describe('StructureTab column and index actions', () => {
   })
 
   it('shows the copied-rows note after a rebuild, and clears it on the next confirm', async () => {
-    setup({ copied: 3 })
+    setup({ copied: [3, 0] })
     await ready()
     await userEvent.click(screen.getByRole('button', { name: 'Add column' }))
     await userEvent.type(screen.getByLabelText('Column name'), 'd')
@@ -230,7 +233,20 @@ describe('StructureTab column and index actions', () => {
     expect(n).toHaveAttribute('data-tone', 'note')
     await userEvent.click(within(rowOf('c')).getByRole('button', { name: 'Drop' }))
     await confirmIn('Drop')
-    await waitFor(() => expect(note('Rebuilt the table: 3 rows copied.')).toBeTruthy())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(note('Rebuilt the table: 3 rows copied.')).toBeNull()
+    expect(screen.queryByText(/Rebuilt the table/)).toBeNull()
+  })
+
+  it('closes an open edit form when its column is dropped', async () => {
+    const { api } = setup()
+    await ready()
+    await userEvent.click(within(rowOf('b')).getByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Column name')).toBeTruthy()
+    await userEvent.click(within(rowOf('b')).getByRole('button', { name: 'Drop' }))
+    await confirmIn('Drop')
+    await waitFor(() => expect(api.sent).toContain('ALTER TABLE `users` DROP COLUMN `b`'))
+    await waitFor(() => expect(screen.queryByLabelText('Column name')).toBeNull())
   })
 
   it('says 1 row copied for one row', async () => {

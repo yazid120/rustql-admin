@@ -112,7 +112,8 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
       const first = res.results[0]
       if (ALTERS.includes(kind) && first?.kind === 'ok' && first.affectedRows > 0) setCopied(first.affectedRows)
       setPending(null)
-      if (kind === 'add-column' || kind === 'edit-column') setColumnForm(null)
+      // Any change can invalidate the open form (a dropped or renamed column, its Position options).
+      setColumnForm(null)
       if (kind === 'add-primary') setPicked([])
       if (kind === 'add') {
         setName('')
@@ -329,7 +330,7 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
             </label>
             <div className="flex justify-end gap-2">
               <Button onClick={() => setRenaming(null)}>Cancel</Button>
-              <Button type="submit" variant="primary" disabled={renameSql === null}>Rename</Button>
+              <Button type="submit" variant="primary" disabled={renameSql === null || renaming.to === renaming.from}>Rename</Button>
             </div>
           </form>
         </DialogShell>
