@@ -49,14 +49,14 @@ function makeQuery(opts: Opts = {}) {
   }
 }
 
-function setup(opts: Opts = {}, onDropped = vi.fn()) {
+function setup(opts: Opts = {}, onDropped = vi.fn(), onRenamed = vi.fn()) {
   const api = fakeApi({ query: makeQuery(opts) })
   render(
     <SessionProvider api={api} info={INFO} onEnded={() => {}}>
-      <StructureTab table="users" onDropped={onDropped} />
+      <StructureTab table="users" onDropped={onDropped} onRenamed={onRenamed} />
     </SessionProvider>,
   )
-  return { api, onDropped }
+  return { api, onDropped, onRenamed }
 }
 
 // The table row whose first cell is exactly `name` (columns and indexes share one accessible table role).
@@ -144,7 +144,7 @@ describe('StructureTab', () => {
     const onDropped = vi.fn()
     render(
       <SessionProvider api={api} info={INFO} onEnded={() => {}}>
-        <StructureTab table="users" onDropped={onDropped} />
+        <StructureTab table="users" onDropped={onDropped} onRenamed={vi.fn()} />
       </SessionProvider>,
     )
     await ready()
@@ -375,7 +375,7 @@ describe('StructureTab column and index actions', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await userEvent.click(within(rowOf('i`x')).getByRole('button', { name: 'Rename' }))
-    await userEvent.type(screen.getByLabelText('Rename to'), 'j`y')
+    await userEvent.type(within(screen.getByRole('dialog')).getByLabelText('Rename to'), 'j`y')
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rename' }))
     expect(within(screen.getByRole('dialog')).getByText('ALTER TABLE `users` RENAME INDEX `i``x` TO `j``y`')).toBeTruthy()
     expect(api.sent.filter((s) => s.startsWith('ALTER'))).toEqual([])
@@ -396,5 +396,62 @@ describe('StructureTab column and index actions', () => {
     expect(screen.queryByText(/Rebuilt the table/)).toBeNull()
     await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }))
     expect((screen.getByLabelText('Length') as HTMLInputElement).value).toBe('5')
+  })
+})
+
+describe('StructureTab rename table', () => {
+  const renameForm = () => within(screen.getByRole('form', { name: 'Rename table' }))
+
+  it('shows RENAME TABLE in a primary dialog and calls onRenamed on success', async () => {
+    const { api, onRenamed } = setup()
+    await ready()
+    await userEvent.type(renameForm().getByLabelText('Rename to'), 'u')
+    await userEvent.click(renameForm().getByRole('button', { name: 'Rename' }))
+    const dlg = screen.getByRole('dialog')
+    expect(within(dlg).getByText('RENAME TABLE `users` TO `u`')).toBeTruthy()
+    expect(within(dlg).getByRole('button', { name: 'Rename' })).toHaveAttribute('data-variant', 'primary')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Rename' }))
+    await waitFor(() => expect(onRenamed).toHaveBeenCalledWith('u'))
+    expect(api.sent).toContain('RENAME TABLE `users` TO `u`')
+    expect(screen.queryByText(/Rebuilt the table/)).toBeNull()
+    // The old name must not be described again once the rename went through.
+    await new Promise((r) => setTimeout(r, 20))
+    const after = api.sent.slice(api.sent.indexOf('RENAME TABLE `users` TO `u`') + 1)
+    expect(after.filter((s) => s.startsWith('DESCRIBE') || s.startsWith('SHOW INDEX'))).toEqual([])
+  })
+
+  it('a 1050 stays in the dialog and does not call onRenamed', async () => {
+    const base = makeQuery()
+    const api = fakeApi({
+      query: (sql) =>
+        sql.startsWith('RENAME TABLE')
+          ? response([], { error: { sql, code: 1050, sqlState: '42S01', message: "Table 'u' already exists" } })
+          : base(sql),
+    })
+    const onRenamed = vi.fn()
+    render(
+      <SessionProvider api={api} info={INFO} onEnded={() => {}}>
+        <StructureTab table="users" onDropped={vi.fn()} onRenamed={onRenamed} />
+      </SessionProvider>,
+    )
+    await ready()
+    await userEvent.type(renameForm().getByLabelText('Rename to'), 'u')
+    await userEvent.click(renameForm().getByRole('button', { name: 'Rename' }))
+    const dlg = screen.getByRole('dialog')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Rename' }))
+    expect(await within(dlg).findByText("ERROR 1050 (42S01): Table 'u' already exists")).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(onRenamed).not.toHaveBeenCalled()
+  })
+
+  it('the button is disabled for an empty or unchanged name', async () => {
+    setup()
+    await ready()
+    const btn = renameForm().getByRole('button', { name: 'Rename' })
+    expect(btn).toBeDisabled()
+    await userEvent.type(renameForm().getByLabelText('Rename to'), 'users')
+    expect(btn).toBeDisabled()
+    await userEvent.type(renameForm().getByLabelText('Rename to'), 'x')
+    expect(btn).toBeEnabled()
   })
 })

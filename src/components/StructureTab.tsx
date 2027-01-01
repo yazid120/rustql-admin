@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api.ts'
-import { addColumn, addPrimaryKey, createIndex, dropColumn, dropIndex, dropPrimaryKey, dropTable, renameIndex } from '../sql/build.ts'
+import { addColumn, addPrimaryKey, createIndex, dropColumn, dropIndex, dropPrimaryKey, dropTable, renameIndex, renameTable } from '../sql/build.ts'
 import type { ColumnDef } from '../sql/build.ts'
 import { columnChange } from '../sql/alter.ts'
 import { quoteIdent } from '../sql/quote.ts'
@@ -24,6 +24,7 @@ type Pending =
   | { kind: 'rename-index'; sql: string }
   | { kind: 'add-primary'; sql: string }
   | { kind: 'drop-primary'; sql: string }
+  | { kind: 'rename-table'; sql: string }
 
 type PendingKind = Pending['kind']
 
@@ -40,6 +41,7 @@ const DIALOG: Record<PendingKind, { title: string; label: string; tone: 'primary
   'rename-index': { title: 'Rename index', label: 'Rename', tone: 'primary' },
   'add-primary': { title: 'Add primary key', label: 'Add', tone: 'primary' },
   'drop-primary': { title: 'Drop primary key', label: 'Drop', tone: 'danger' },
+  'rename-table': { title: 'Rename table', label: 'Rename', tone: 'primary' },
 }
 
 // These can rewrite the table, so their result may report copied rows.
@@ -47,7 +49,7 @@ const ALTERS: PendingKind[] = ['add-column', 'edit-column', 'drop-column', 'add-
 
 type ColumnFormState = { mode: 'add' } | { mode: 'edit'; initial: ColumnDef }
 
-export function StructureTab(p: { table: string; onDropped(): void }) {
+export function StructureTab(p: { table: string; onDropped(): void; onRenamed(table: string): void }) {
   const { run, schemaVersion, inTransaction } = useSession()
   const [columns, setColumns] = useState<Column[] | null>(null)
   const [indexes, setIndexes] = useState<IndexInfo[]>([])
@@ -59,9 +61,10 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [columnForm, setColumnForm] = useState<ColumnFormState | null>(null)
   const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(null)
+  const [newTable, setNewTable] = useState('')
   const [copied, setCopied] = useState<number | null>(null)
   const busy = useRef(false)
-  // Set while a DROP TABLE for this table is in flight or done: the schemaVersion bump it causes must not reload a vanished table.
+  // Set while a DROP or RENAME TABLE for this table is in flight or done: the schemaVersion bump it causes must not reload a vanished name.
   const dropping = useRef(false)
 
   useEffect(() => {
@@ -99,7 +102,7 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
     if (!pending || busy.current) return
     busy.current = true
     setCopied(null)
-    dropping.current = pending.kind === "drop-table"
+    dropping.current = pending.kind === 'drop-table' || pending.kind === 'rename-table'
     try {
       const res = await run(pending.sql)
       const err = failureText(res)
@@ -122,6 +125,7 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
       }
       if (kind === 'rename-index') setRenaming(null)
       if (kind === 'drop-table') p.onDropped()
+      if (kind === 'rename-table') p.onRenamed(newTable.trim())
     } catch (e) {
       dropping.current = false
       setPending(null)
@@ -153,6 +157,15 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
       // An empty name: the Rename button stays disabled.
     }
   }
+
+  let renameTableSql: string | null = null
+  try {
+    renameTableSql = renameTable(p.table, newTable.trim())
+  } catch (e) {
+    if (!(e instanceof ValidationError)) throw e
+    // An empty name: the Rename button stays disabled.
+  }
+  const canRenameTable = renameTableSql !== null && newTable.trim() !== p.table
 
   return (
     <div className="flex flex-col gap-3">
@@ -304,6 +317,21 @@ export function StructureTab(p: { table: string; onDropped(): void }) {
             Add primary key
           </Button>
         )}
+      </form>
+
+      <form
+        aria-label="Rename table"
+        className={`${cardClass} flex flex-wrap items-end gap-3 *:max-w-full`}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (canRenameTable && renameTableSql) ask({ kind: 'rename-table', sql: renameTableSql })
+        }}
+      >
+        <label className={labelClass}>
+          Rename to
+          <input className={inputClass} value={newTable} onChange={(e) => setNewTable(e.target.value)} />
+        </label>
+        <Button type="submit" variant="primary" disabled={!canRenameTable}>Rename</Button>
       </form>
 
       <div className="mt-3 rounded-lg border border-red-200 p-4">
