@@ -31,6 +31,7 @@ async function versionAfter(sql: string) {
 describe('schema change detection', () => {
   it.each([
     'DROP TABLE t',
+    'ALTER TABLE t DROP COLUMN c',
     '  create table t (a int)',
     '-- note\nDROP TABLE t',
     '# note\n  CREATE INDEX i ON t (a)',
@@ -40,7 +41,7 @@ describe('schema change detection', () => {
     expect(await versionAfter(sql)).toBe('version 1')
   })
 
-  it.each(['SELECT 1', '-- DROP TABLE t\nSELECT 1', "INSERT INTO t VALUES ('DROP')"])('ignores %j', async (sql) => {
+  it.each(['SELECT 1', 'ALTER USER u SET PASSWORD', '-- DROP TABLE t\nSELECT 1', "INSERT INTO t VALUES ('DROP')"])('ignores %j', async (sql) => {
     expect(await versionAfter(sql)).toBe('version 0')
   })
 })
