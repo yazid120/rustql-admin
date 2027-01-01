@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { TYPES, addColumn } from '../sql/build.ts'
 import type { ColumnDef, SqlType } from '../sql/build.ts'
 import { columnChange } from '../sql/alter.ts'
@@ -48,7 +48,7 @@ export function ColumnForm(p: {
   const pos = toPosition(position)
 
   // The SQL text is discarded: the builders are only asked whether this form is submittable.
-  const check = useMemo(() => {
+  const check = (() => {
     try {
       if (edit) {
         const sql = columnChange(PLACEHOLDER_TABLE, start, def, pos, p.columns)
@@ -61,8 +61,7 @@ export function ColumnForm(p: {
       if (!(e instanceof ValidationError)) throw e
       return { ok: false, problem: e.message }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edit, start, name, type, length, notNull, defaultText, autoIncrement, primaryKey, unique, position, p.columns])
+  })()
 
   return (
     <form

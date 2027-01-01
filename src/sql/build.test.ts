@@ -79,6 +79,12 @@ describe('ALTER TABLE builders', () => {
     expect(changeColumn('t', 'a', def({}), { kind: 'first' })).toBe('ALTER TABLE `t` CHANGE COLUMN `a` `c` INT FIRST')
     expect(changeColumn('t', 'a', def({}), { kind: 'after', column: 'z' })).toBe('ALTER TABLE `t` CHANGE COLUMN `a` `c` INT AFTER `z`')
   })
+  it('rename builders reject an empty target name', () => {
+    expect(() => renameColumn('t', 'a', ' ')).toThrow('Name the column')
+    expect(() => renameIndex('t', 'a', '')).toThrow('Name the index')
+    expect(() => renameTable('a', '  ')).toThrow('Name the table')
+  })
+
   it('renameColumn, renameIndex, renameTable', () => {
     expect(renameColumn('t', 'a', 'b')).toBe('ALTER TABLE `t` RENAME COLUMN `a` TO `b`')
     expect(renameIndex('t', 'a', 'b')).toBe('ALTER TABLE `t` RENAME INDEX `a` TO `b`')

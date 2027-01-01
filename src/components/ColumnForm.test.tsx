@@ -78,6 +78,14 @@ describe('ColumnForm edit mode', () => {
     expect(onSubmit).toHaveBeenCalledWith({ ...initial, defaultText: 'xy' }, { kind: 'keep' })
   })
 
+  it('clearing the name shows a message and disables Save', async () => {
+    const user = userEvent.setup()
+    render(<ColumnForm mode="edit" columns={COLUMNS} initial={initial} onSubmit={() => {}} onCancel={() => {}} />)
+    await user.clear(screen.getByLabelText('Column name'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Name the column')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
   it('hides Primary key and Unique', () => {
     render(<ColumnForm mode="edit" columns={COLUMNS} initial={initial} onSubmit={() => {}} onCancel={() => {}} />)
     expect(screen.queryByLabelText('Primary key')).toBeNull()

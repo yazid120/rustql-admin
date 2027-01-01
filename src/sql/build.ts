@@ -122,6 +122,7 @@ export function changeColumn(table: string, old: string, def: ColumnDef, pos: Po
 }
 
 export function renameColumn(table: string, from: string, to: string): string {
+  if (to.trim() === '') throw new ValidationError('Name the column')
   return `ALTER TABLE ${quoteIdent(table)} RENAME COLUMN ${quoteIdent(from)} TO ${quoteIdent(to)}`
 }
 
@@ -135,6 +136,7 @@ export function dropColumn(table: string, column: string): string {
 }
 
 export function renameIndex(table: string, from: string, to: string): string {
+  if (to.trim() === '') throw new ValidationError('Name the index')
   return `ALTER TABLE ${quoteIdent(table)} RENAME INDEX ${quoteIdent(from)} TO ${quoteIdent(to)}`
 }
 
@@ -147,6 +149,7 @@ export function dropPrimaryKey(table: string): string {
 }
 
 export function renameTable(from: string, to: string): string {
+  if (to.trim() === '') throw new ValidationError('Name the table')
   return `RENAME TABLE ${quoteIdent(from)} TO ${quoteIdent(to)}`
 }
 
