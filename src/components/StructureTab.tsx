@@ -5,7 +5,7 @@ import type { ColumnDef } from '../sql/build.ts'
 import { columnChange } from '../sql/alter.ts'
 import { quoteIdent } from '../sql/quote.ts'
 import { ValidationError } from '../sql/values.ts'
-import { columnToDef, parseDescribe, parseIndexes } from '../sql/schema.ts'
+import { columnToDef, parseDescribe, parseIndexes, parseSqlType } from '../sql/schema.ts'
 import type { Column, IndexInfo } from '../sql/schema.ts'
 import { useSession } from '../session.tsx'
 import { failureText } from '../failure.ts'
@@ -24,7 +24,7 @@ type Pending =
   | { kind: 'rename-index'; sql: string }
   | { kind: 'add-primary'; sql: string }
   | { kind: 'drop-primary'; sql: string }
-  | { kind: 'rename-table'; sql: string }
+  | { kind: 'rename-table'; sql: string; to: string }
 
 type PendingKind = Pending['kind']
 
@@ -125,7 +125,7 @@ export function StructureTab(p: { table: string; onDropped(): void; onRenamed(ta
       }
       if (kind === 'rename-index') setRenaming(null)
       if (kind === 'drop-table') p.onDropped()
-      if (kind === 'rename-table') p.onRenamed(newTable.trim())
+      if (kind === 'rename-table') p.onRenamed(pending.to)
     } catch (e) {
       dropping.current = false
       setPending(null)
@@ -151,7 +151,7 @@ export function StructureTab(p: { table: string; onDropped(): void; onRenamed(ta
   let renameSql: string | null = null
   if (renaming) {
     try {
-      renameSql = renameIndex(p.table, renaming.from, renaming.to)
+      renameSql = renameIndex(p.table, renaming.from, renaming.to.trim())
     } catch (e) {
       if (!(e instanceof ValidationError)) throw e
       // An empty name: the Rename button stays disabled.
@@ -199,7 +199,7 @@ export function StructureTab(p: { table: string; onDropped(): void; onRenamed(ta
                   <Button
                     size="sm"
                     disabled={initial === null}
-                    title={initial === null ? "This column's type can't be edited here" : undefined}
+                    title={initial === null ? (parseSqlType(c.type) ? "This column's empty default can't be edited here" : "This column's type can't be edited here") : undefined}
                     onClick={() => initial && setColumnForm({ mode: 'edit', initial })}
                   >
                     Edit
@@ -324,7 +324,7 @@ export function StructureTab(p: { table: string; onDropped(): void; onRenamed(ta
         className={`${cardClass} flex flex-wrap items-end gap-3 *:max-w-full`}
         onSubmit={(e) => {
           e.preventDefault()
-          if (canRenameTable && renameTableSql) ask({ kind: 'rename-table', sql: renameTableSql })
+          if (canRenameTable && renameTableSql) ask({ kind: 'rename-table', sql: renameTableSql, to: newTable.trim() })
         }}
       >
         <label className={labelClass}>
@@ -358,7 +358,7 @@ export function StructureTab(p: { table: string; onDropped(): void; onRenamed(ta
             </label>
             <div className="flex justify-end gap-2">
               <Button onClick={() => setRenaming(null)}>Cancel</Button>
-              <Button type="submit" variant="primary" disabled={renameSql === null || renaming.to === renaming.from}>Rename</Button>
+              <Button type="submit" variant="primary" disabled={renameSql === null || renaming.to.trim() === renaming.from}>Rename</Button>
             </div>
           </form>
         </DialogShell>

@@ -89,6 +89,12 @@ describe('parseSqlType', () => {
   })
 })
 
+describe('parseSqlType inherited names', () => {
+  it.each(['constructor', 'toString', '__proto__'])('returns null for %s', (t) => {
+    expect(parseSqlType(t)).toBeNull()
+  })
+})
+
 describe('columnToDef', () => {
   const col = (over: Partial<Column>): Column => ({
     name: 'c', type: 'int', kind: 'int', maxLength: null, nullable: true, key: '', default: null, autoIncrement: false, ...over,
@@ -105,5 +111,9 @@ describe('columnToDef', () => {
   })
   it('returns null for an unknown type', () => {
     expect(columnToDef(col({ type: 'decimal(5,2)' }))).toBeNull()
+  })
+  it("returns null for an empty-string default, which is not 'no default'", () => {
+    expect(columnToDef(col({ type: 'varchar(20)', kind: 'varchar', maxLength: 20, default: '' }))).toBeNull()
+    expect(columnToDef(col({ type: 'varchar(20)', kind: 'varchar', maxLength: 20, default: null }))?.defaultText).toBe('')
   })
 })

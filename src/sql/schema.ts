@@ -92,13 +92,14 @@ export function parseSqlType(type: string): { type: SqlType; length: number | nu
   const t = type.trim().toLowerCase()
   const varchar = /^varchar\((\d+)\)$/.exec(t)
   if (varchar) return { type: 'VARCHAR', length: Number(varchar[1]) }
-  const simple = SIMPLE_TYPES[t]
-  return simple ? { type: simple, length: null } : null
+  return Object.hasOwn(SIMPLE_TYPES, t) ? { type: SIMPLE_TYPES[t]!, length: null } : null
 }
 
 export function columnToDef(c: Column): ColumnDef | null {
   const parsed = parseSqlType(c.type)
   if (!parsed) return null
+  // DESCRIBE reports DEFAULT '' as the text '', which defaultText '' (no default) cannot express.
+  if (c.default === '') return null
   return {
     name: c.name,
     ...parsed,

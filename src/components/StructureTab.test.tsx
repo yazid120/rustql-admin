@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '../session.tsx'
@@ -290,6 +290,28 @@ describe('StructureTab column and index actions', () => {
     expect(within(rowOf('a')).getByRole('button', { name: 'Edit' })).toBeEnabled()
   })
 
+  it('Edit is disabled for an empty-string default, with its own tooltip; Drop still works', async () => {
+    setup({ columns: [['a', 'int', 'NO', 'PRI', null, ''], ['e', 'varchar(20)', 'YES', '', '', '']] })
+    await waitFor(() => expect(rowOf('e')).toBeTruthy())
+    const edit = within(rowOf('e')).getByRole('button', { name: 'Edit' })
+    expect(edit).toBeDisabled()
+    expect(edit).toHaveAttribute('title', "This column's empty default can't be edited here")
+    expect(within(rowOf('e')).getByRole('button', { name: 'Drop' })).toBeEnabled()
+  })
+
+  it('trims the rename-index target and disables Rename when only whitespace differs', async () => {
+    setup()
+    await ready()
+    await userEvent.click(within(rowOf('ab')).getByRole('button', { name: 'Rename' }))
+    const rename = screen.getByRole('dialog')
+    await userEvent.type(within(rename).getByLabelText('Rename to'), ' ab ')
+    expect(within(rename).getByRole('button', { name: 'Rename' })).toBeDisabled()
+    await userEvent.clear(within(rename).getByLabelText('Rename to'))
+    await userEvent.type(within(rename).getByLabelText('Rename to'), ' ab2 ')
+    await userEvent.click(within(rename).getByRole('button', { name: 'Rename' }))
+    expect(within(screen.getByRole('dialog')).getByText('ALTER TABLE `users` RENAME INDEX `ab` TO `ab2`')).toBeTruthy()
+  })
+
   it('Drop column shows a danger dialog with DROP COLUMN', async () => {
     const { api } = setup({ inTransaction: true })
     await ready()
@@ -418,6 +440,16 @@ describe('StructureTab rename table', () => {
     await new Promise((r) => setTimeout(r, 20))
     const after = api.sent.slice(api.sent.indexOf('RENAME TABLE `users` TO `u`') + 1)
     expect(after.filter((s) => s.startsWith('DESCRIBE') || s.startsWith('SHOW INDEX'))).toEqual([])
+  })
+
+  it('onRenamed gets the name in the confirmed SQL even if the input changes while the dialog is open', async () => {
+    const { onRenamed } = setup()
+    await ready()
+    await userEvent.type(renameForm().getByLabelText('Rename to'), 'u')
+    await userEvent.click(renameForm().getByRole('button', { name: 'Rename' }))
+    fireEvent.change(renameForm().getByLabelText('Rename to'), { target: { value: 'other' } })
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rename' }))
+    await waitFor(() => expect(onRenamed).toHaveBeenCalledWith('u'))
   })
 
   it('a 1050 stays in the dialog and does not call onRenamed', async () => {
